@@ -2440,6 +2440,43 @@ select option:checked, select option:hover, select option:focus {
   .hamburger-btn { display: flex; }
 }
 
+/* ── Links row on tablets and phones (1280px and narrower) ──
+   Sits between the logo and ☰ in the same bar (the header keeps its height, so no page moves);
+   swipe sideways for more links. The right edge fades to show there is more. */
+.nav-strip { display: none; }
+@media (max-width: 1280px) {
+  .navbar-inner { gap: 12px; }
+  .nav-logo-wrap, .nav-btns-wrap { flex: 0 0 auto; }
+  .nav-strip {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 4px 18px 4px 0;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  }
+  .nav-strip::-webkit-scrollbar { display: none; }
+  .nav-strip-item {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    text-decoration: none;
+    font-size: 13px;
+    line-height: 1;
+    padding: 9px 13px;
+    border-radius: 100px;
+  }
+}
+@media (max-width: 640px) {
+  .navbar-inner { gap: 8px; width: calc(100% - 24px); }
+  .nav-strip-item { font-size: 12px; padding: 8px 11px; }
+}
+
 /* ── Homepage on tablets and phones: headline + "Submit a Record" first (no scrolling to find them),
    then the video, then Explore Categories and the streams ── */
 @media (max-width: 1024px) {

@@ -9,6 +9,15 @@ const Navbar = () => {
   const [logoutToast, setLogoutToast] = useState("");
   const location = useLocation();
   const { user, logout } = useAuth();
+  const stripRef = React.useRef(null);
+  // Tablets and phones: keep the page you're on visible in the link row
+  React.useEffect(() => {
+    const strip = stripRef.current;
+    const active = strip?.querySelector('[aria-current="page"]');
+    if (strip && active && strip.scrollWidth > strip.clientWidth) {
+      strip.scrollLeft = Math.max(0, active.offsetLeft - strip.clientWidth / 2 + active.offsetWidth / 2);
+    }
+  }, [location.pathname]);
 
   React.useEffect(() => {
     const toastMsg = sessionStorage.getItem('awr_logout_message');
@@ -198,6 +207,31 @@ const Navbar = () => {
               )}
             </div>
           )}
+        </div>
+
+        {/* Tablets and phones (Curtis, Nov 30: "the links were there before"): every link stays in the bar as a
+            row you can swipe sideways; the ☰ menu still has everything, plus the account and admin pages */}
+        <div className="nav-strip" ref={stripRef} data-lenis-prevent="true" aria-label="Main menu">
+          {navLinks.map((l) => {
+            const on = isActive(l.to);
+            const home = location.pathname === "/";
+            return (
+              <Link
+                key={l.label}
+                to={l.to}
+                aria-current={on ? "page" : undefined}
+                className="nav-strip-item"
+                style={{
+                  color: on ? "white" : l.highlight ? "#FF6A00" : home ? "#111" : "white",
+                  background: on ? "#FF6A00" : "transparent",
+                  border: l.highlight && !on ? "1.5px solid #FF6A00" : "1.5px solid transparent",
+                  fontWeight: on || l.highlight ? 900 : 700,
+                }}
+              >
+                {l.label}
+              </Link>
+            );
+          })}
         </div>
 
         {/* Buttons - Right aligned */}

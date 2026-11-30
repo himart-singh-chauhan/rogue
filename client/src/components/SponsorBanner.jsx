@@ -4,22 +4,71 @@ import { API_URL, apiCall, formatProductImage } from "../utils/api";
 import { embedUrlFor } from "./EvidencePreview";
 
 // Sponsor video commercial: YouTube / Vimeo page (embedded) or an uploaded video.
-// Browsers only start video by itself with the sound off, so a button turns the sound on.
+// Browsers only start video by itself with the sound off, so a button turns the sound on, without restarting the ad.
+// With several commercials in the spot each one plays ONCE and then the next starts (Curtis, Nov 30); after the
+// last one it goes back to the first. YouTube and Vimeo players tell the page when the video ends (and when
+// someone skips to the end) through their postMessage interface, so no timer guesses the length.
+const PLAYER_ORIGINS = /^https:\/\/(www\.)?(youtube(-nocookie)?\.com|player\.vimeo\.com)$/;
+const embedFor = (url, loop) => {
+  const e = embedUrlFor(url);
+  if (!e) return null;
+  let src = loop ? e : e.replace(/loop=1&playlist=[^&]*&?/, "").replace(/([?&])loop=1&?/, "$1");
+  if (/youtube/.test(src)) src += `${src.includes("?") ? "&" : "?"}enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`;
+  return src.replace(/[?&]$/, "");
+};
 const SponsorVideo = ({ url, title, loop = true, onEnded }) => {
   const [sound, setSound] = useState(false);
   const ref = useRef(null);
-  const embed = embedUrlFor(url);
+  const frameRef = useRef(null);
+  const endedRef = useRef(onEnded);
+  useEffect(() => { endedRef.current = onEnded; }, [onEnded]);
+  const embed = embedFor(url, loop);
+  const isVimeo = !!embed && /vimeo/.test(embed);
   const box = { position: "absolute", inset: 0, width: "100%", height: "100%", display: "block", border: 0, objectFit: "contain", background: "#000" };
+
+  // Talk to the YouTube / Vimeo player: listen for "ended", and turn the sound on in place
+  const post = (msg) => { try { frameRef.current?.contentWindow?.postMessage(JSON.stringify(msg), "*"); } catch { /* player not ready */ } };
+  useEffect(() => {
+    if (!embed) return undefined;
+    let heard = false;
+    let done = false;
+    const finish = () => { if (done) return; done = true; endedRef.current?.(); };
+    const onMessage = (e) => {
+      if (!PLAYER_ORIGINS.test(e.origin) || e.source !== frameRef.current?.contentWindow) return;
+      let d = e.data;
+      if (typeof d === "string") { try { d = JSON.parse(d); } catch { return; } }
+      if (!d || typeof d !== "object") return;
+      heard = true;
+      // YouTube: state 0 = ended. Vimeo: an "ended" event.
+      if ((d.event === "onStateChange" && Number(d.info) === 0) || (d.event === "infoDelivery" && d.info && d.info.playerState === 0) || d.event === "ended") finish();
+    };
+    window.addEventListener("message", onMessage);
+    // keep saying hello until the player answers (it may still be loading)
+    let tries = 0;
+    const hello = setInterval(() => {
+      if (heard || tries++ > 40) { clearInterval(hello); return; }
+      if (isVimeo) post({ method: "addEventListener", value: "ended" });
+      else { post({ event: "listening", id: 1, channel: "widget" }); post({ event: "command", func: "addEventListener", args: ["onStateChange"], id: 1, channel: "widget" }); }
+    }, 500);
+    return () => { window.removeEventListener("message", onMessage); clearInterval(hello); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [embed]);
+
   const toggle = () => {
     const next = !sound;
     setSound(next);
+    if (embed) {
+      if (isVimeo) { post({ method: "setMuted", value: !next }); if (next) post({ method: "setVolume", value: 1 }); }
+      else { post({ event: "command", func: next ? "unMute" : "mute", args: [], id: 1, channel: "widget" }); if (next) post({ event: "command", func: "setVolume", args: [100], id: 1, channel: "widget" }); }
+      return;
+    }
     if (ref.current) { ref.current.muted = !next; if (next) { ref.current.volume = 1; ref.current.play?.().catch(() => {}); } }
   };
   return (
     <>
       {embed
-        ? <iframe key={sound ? "on" : "off"} src={sound ? embed.replace("mute=1&", "mute=0&").replace("muted=1&", "muted=0&") : embed} title={title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen loading="lazy" style={box} />
-        : <video ref={ref} src={formatProductImage(url)} muted autoPlay loop={loop} playsInline preload="metadata" onEnded={onEnded} style={box} />}
+        ? <iframe ref={frameRef} src={embed} title={title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen loading="lazy" style={box} />
+        : <video ref={ref} src={formatProductImage(url)} muted autoPlay loop={loop} playsInline preload="metadata" onEnded={onEnded} onError={onEnded} style={box} />}
       <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggle(); }} aria-label={sound ? "Sound off" : "Sound on"}
         style={{ position: "absolute", right: 12, bottom: 12, zIndex: 3, display: "inline-flex", alignItems: "center", gap: 6, background: "rgba(0,0,0,0.7)", color: "white", border: "1px solid rgba(255,255,255,0.3)", borderRadius: 100, padding: "8px 14px", fontSize: 12, fontWeight: 900, cursor: "pointer" }}>
         {sound ? <VolumeX size={14} /> : <Volume2 size={14} />} {sound ? "Sound off" : "Sound on"}
@@ -113,8 +162,9 @@ const SponsorBanner = ({ placements = [], variant = "banner", style }) => {
   useEffect(() => {
     if (variant === "compact" || sponsors.length < 2) return undefined;
     const showsVideo = variant === "banner" && currentMode !== "banner";
-    if (showsVideo && currentIsFile) return undefined; // moves on when the video ends
-    const t = setTimeout(next, showsVideo ? 60000 : 6000);
+    if (showsVideo && currentIsFile) return undefined; // an uploaded video moves on when it ends
+    // YouTube / Vimeo commercials also move on when they end; this is only a safety net (5 min)
+    const t = setTimeout(next, showsVideo ? 300000 : 6000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sponsors.length, variant, index, currentMode, currentIsFile]);
@@ -202,7 +252,7 @@ const SponsorBanner = ({ placements = [], variant = "banner", style }) => {
               </a>
             )}
             <div style={{ position: "relative", flex: bannerSrc ? "1 1 46%" : "1 1 100%", minWidth: "min(100%, 280px)", aspectRatio: "16 / 9", maxHeight: bannerSrc ? "min(420px, 70vw)" : "min(620px, 56vw)" }}>
-              <SponsorVideo key={s.id} url={video} title={`${s.company_name} commercial`} loop={sponsors.length < 2} onEnded={sponsors.length > 1 ? next : undefined} />
+              <SponsorVideo key={`${s.id}-${index}`} url={video} title={`${s.company_name} commercial`} loop={sponsors.length < 2} onEnded={sponsors.length > 1 ? next : undefined} />
             </div>
           </div>
         </div>

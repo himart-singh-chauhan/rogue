@@ -40,6 +40,7 @@ import AdminHomepageHero from "../components/admin/AdminHomepageHero";
 import AdminAuthPage from "../components/admin/AdminAuthPage";
 import AdminAdPricing from "../components/admin/AdminAdPricing";
 import SponsorAdFields from "../components/admin/SponsorAdFields";
+import CategorySelect from "../components/admin/CategorySelect";
 import { SHOP_CATEGORIES, AUTHORIZATION_CATEGORIES, normalizeShopCategory } from "../utils/shopCategories";
 
 // Recommended artwork size for each sponsor placement (shown in the sponsor form)
@@ -3315,13 +3316,7 @@ const Admin = () => {
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
                         <div>
                           <label style={{ display: "block", fontSize: "10px", fontWeight: "900", color: "#555", marginBottom: "6px" }}>CATEGORY</label>
-                          <select value={videoForm.category} onChange={(e) => setVideoForm({ ...videoForm, category: e.target.value })} style={{ width: "100%", background: "rgba(0,0,0,0.4)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: "8px", padding: "10px 14px", color: "white" }}>
-                            <option value="Strength">Strength</option>
-                            <option value="Endurance">Endurance</option>
-                            <option value="Speed">Speed</option>
-                            <option value="Skill">Skill</option>
-                            <option value="Combat">Combat</option>
-                          </select>
+                          <CategorySelect value={videoForm.category} onChange={(v) => setVideoForm({ ...videoForm, category: v })} style={{ width: "100%", background: "rgba(0,0,0,0.4)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: "8px", padding: "10px 14px", color: "white" }} />
                         </div>
                         <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginTop: "24px" }}>
                           <label style={{ display: "flex", alignItems: "center", gap: "8px", color: "white", fontSize: "12px", cursor: "pointer" }}>
@@ -8811,13 +8806,7 @@ const Admin = () => {
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
                         <div>
                           <label style={{ display: "block", fontSize: "10px", fontWeight: "900", color: "#555", marginBottom: "6px" }}>CATEGORY</label>
-                          <select value={videoForm.category} onChange={(e) => setVideoForm({ ...videoForm, category: e.target.value })} style={{ width: "100%", background: "rgba(0,0,0,0.4)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: "8px", padding: "10px 14px", color: "white" }}>
-                            <option value="Strength">Strength</option>
-                            <option value="Endurance">Endurance</option>
-                            <option value="Speed">Speed</option>
-                            <option value="Skill">Skill</option>
-                            <option value="Combat">Combat</option>
-                          </select>
+                          <CategorySelect value={videoForm.category} onChange={(v) => setVideoForm({ ...videoForm, category: v })} style={{ width: "100%", background: "rgba(0,0,0,0.4)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: "8px", padding: "10px 14px", color: "white" }} />
                         </div>
                         <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginTop: "24px" }}>
                           <label style={{ display: "flex", alignItems: "center", gap: "8px", color: "white", fontSize: "12px", cursor: "pointer" }}>
