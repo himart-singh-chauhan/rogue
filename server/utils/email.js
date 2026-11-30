@@ -189,7 +189,71 @@ ${host}${(outside || kind === 'marketing') && unsubscribe ? `\nUnsubscribe: ${un
   return { subject: personalise(subject, member), html, text: plain };
 };
 
+/**
+ * The AMPEX TEAM email (Curtis's "Member Message" template, Dec 2026): what admins receive when a member writes
+ * through Contact Us, and the other alerts sent to the team. The member template above stays as it is.
+ *   name, email, message     who wrote and what (shown in the gold "member message" box)
+ *   attachments              [{ name, url, type }] links open the file; pictures also show as a preview
+ *   alsoEmailedTo            the AMPEX mailbox that received it too
+ *   buttonText / buttonUrl   e.g. "Open Inquiries" → the admin inbox
+ *   intro / boxTitle         override the wording for alerts that are not member messages
+ */
+const buildTeamEmail = ({
+  subject, name, email: from, message, attachments = [], alsoEmailedTo, buttonText = 'Open Inquiries', buttonUrl,
+  intro = ['An Ampex World Records member sent a message to your team.', 'Please review the message and respond to the member.'],
+  boxTitle = 'AMPEX WORLD RECORDS MEMBER MESSAGE',
+  outro = ['A member of the Ampex World Records community is reaching out.', 'Please review their inquiry and follow up as needed.'],
+}) => {
+  const site = siteUrl();
+  const host = site.replace(/^https?:\/\//, '');
+  const btnUrl = safeLink(buttonUrl);
+  const files = (attachments || []).filter((a) => a && a.name);
+  const fileLink = (a) => { const u = safeLink(a.url); return u ? `<a href="${esc(u)}" style="color:#1a4b96;">${esc(a.name)}</a>` : esc(a.name); };
+  const previews = files.filter((a) => /^image\//.test(a.type || '') && safeLink(a.url))
+    .map((a) => `<a href="${esc(safeLink(a.url))}"><img src="${esc(safeLink(a.url))}" alt="${esc(a.name)}" width="250" style="display:inline-block;width:250px;max-width:100%;height:auto;border:1px solid #ecdfb1;border-radius:7px;margin:8px 8px 0 0;"></a>`).join('');
+  const P = (t, extra = '') => `<p style="font-size:16px;line-height:1.55;margin:0 0 6px;${extra}">${t}</p>`;
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>
+<body style="margin:0;background:#080808;font-family:Arial,Helvetica,sans-serif;color:#171717;padding:20px 10px">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${esc(String(message || '').slice(0, 140))}</div>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center">
+<table role="presentation" width="640" cellspacing="0" cellpadding="0" style="max-width:640px;width:100%;background:#fff;border:4px solid #c49b2e;border-radius:14px;overflow:hidden">
+<tr><td style="background:#0b0b0c;border-bottom:4px solid #d6ad39;padding:0"><a href="${esc(site)}" style="text-decoration:none;"><img src="${esc(site)}/email/header.jpg" alt="AMPEX World Records · Achievement · Recognition · Excellence" width="632" style="display:block;width:100%;max-width:632px;height:auto;border:0;"></a></td></tr>
+<tr><td style="padding:28px 30px 24px">
+<p style="font-size:20px;font-weight:bold;margin:0 0 24px">Dear AMPEX Admin,</p>
+${intro.map((t, i) => P(esc(t), i === intro.length - 1 ? 'margin-bottom:22px;' : '')).join('')}
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#fff8df;border:2px solid #d4ad3e;border-radius:10px"><tr><td style="padding:18px 22px">
+<div style="font-size:13px;font-weight:bold;color:#8b6c17;letter-spacing:.5px">${esc(boxTitle)}</div>
+<hr style="border:0;border-top:1px solid #d9bd66;margin:12px 0">
+${name ? `<div style="font-size:17px;font-weight:bold">${esc(name)}</div>` : ''}
+${from ? `<div style="font-size:15px;font-style:italic;margin:4px 0 16px">(<a style="color:#1a4b96" href="mailto:${esc(from)}">${esc(from)}</a>) wrote:</div>` : ''}
+<div style="background:#fffdf4;border:1px solid #ecdfb1;border-radius:7px;padding:16px;font-size:15px;line-height:1.6;white-space:pre-wrap">${esc(message || '')}</div>
+${files.length ? `<p style="font-size:14px;font-style:italic;margin:17px 0 0">Attached: ${files.map(fileLink).join(', ')}</p>${previews ? `<div>${previews}</div>` : ''}<p style="font-size:12px;color:#777;margin:6px 0 0">Click a file name to open it (the link works for 30 days; the file is always in Admin → Inquiries).</p>` : ''}
+${alsoEmailedTo ? `<p style="font-size:14px;font-style:italic;margin:${files.length ? '10px' : '17px'} 0 0">Also emailed to ${esc(alsoEmailedTo)}</p>` : ''}
+</td></tr></table>
+${btnUrl ? `<p style="text-align:center;margin:26px 0 30px"><a href="${esc(btnUrl)}" style="display:inline-block;background:#c5a02e;color:#171717;text-decoration:none;font-weight:bold;padding:17px 34px;border-radius:30px">${esc(buttonText)}</a></p>` : '<div style="height:24px"></div>'}
+${outro.map((t, i) => `<p style="font-size:15px;line-height:1.55;margin:0 0 ${i === outro.length - 1 ? '22px' : '8px'}">${esc(t)}</p>`).join('')}
+<div style="background:#d6ad39;color:#171717;text-align:center;padding:15px 8px;font-family:Georgia,serif;font-size:18px;font-weight:bold;font-style:italic">Your Talent. Your Achievement. Your Legacy.</div>
+<p style="font-size:14px;line-height:1.5;margin:24px 0 16px">Thank you for supporting the Ampex World Records community.</p>
+<p style="font-size:14px;margin:0 0 8px">Sincerely,</p>
+<p style="font-family:Georgia,serif;font-size:21px;font-style:italic;color:#9d2533;margin:0 0 4px">Ampex World Records Team</p>
+<p style="font-size:13px;margin:0">Official World Record Verification &amp; Recognition</p>
+</td></tr>
+<tr><td style="background:#080808;color:#d6ad39;text-align:center;padding:18px 10px;font-family:Georgia,serif;font-weight:bold;font-size:17px">DARE TO BE EXTRAORDINARY</td></tr>
+<tr><td style="background:#080808;color:#eee;text-align:center;padding:0 10px 20px;font-size:12px"><a href="${esc(site)}" style="color:#e6c45d">${esc(host)}</a> &nbsp;|&nbsp; <a href="mailto:submissions@ampexworldrecords.com" style="color:#eee">submissions@ampexworldrecords.com</a><br><br>© ${new Date().getFullYear()} Ampex World Records. All rights reserved.</td></tr>
+</table></td></tr></table></body></html>`;
+  const text = `Dear AMPEX Admin,
+
+${intro.join('\n')}
+
+${boxTitle}
+${name ? `${name}${from ? ` (${from})` : ''} wrote:\n` : ''}${message || ''}
+${files.length ? `\nAttached:\n${files.map((a) => `- ${a.name}${safeLink(a.url) ? `: ${safeLink(a.url)}` : ''}`).join('\n')}\n` : ''}${alsoEmailedTo ? `\nAlso emailed to ${alsoEmailedTo}\n` : ''}${btnUrl ? `\n${buttonText}: ${btnUrl}\n` : ''}
+Ampex World Records Team
+${host}`;
+  return { subject, html, text };
+};
+
 module.exports = {
-  emailEnabled, emailMode: mode, senderAddress, send, buildEmail, outbox,
+  emailEnabled, emailMode: mode, senderAddress, send, buildEmail, buildTeamEmail, outbox,
   unsubscribeToken, checkUnsubscribeToken, unsubscribeUrl, unsubscribePageUrl, safeLink, emailKey, outsideUnsubscribePageUrl, outsideUnsubscribeUrl,
 };

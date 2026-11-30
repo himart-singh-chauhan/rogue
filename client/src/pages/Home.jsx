@@ -602,6 +602,9 @@ const Home = () => {
         {/* Dark block behind bottom of image */}
         <div className="hero-v3-bg-block" style={{ background: "#111", height: "320px" }} />
 
+        {/* Sponsor spot 1: "Homepage Top Banner" — at the very top, above the headline */}
+        <SponsorBanner placements={["homepage_top_banner"]} videoMaxHeight="min(300px, 52vw)" style={{ position: "relative", zIndex: 2, padding: "4px 0 56px" }} />
+
         <div className="container hero-v3-inner" style={{ marginTop: "-40px" }}>
 
           {/* ── LEFT SIDEBAR (Explore Categories) ── */}
@@ -750,6 +753,8 @@ const Home = () => {
 
             {/* Middle: Video Frame — admin's choice (Admin → Homepage Control → Big video) */}
             <article ref={videoContainerRef} style={{ width: "100%", height: "550px", marginBottom: "32px", position: "relative", borderRadius: "20px", overflow: "hidden", boxShadow: "0 32px 80px rgba(0,0,0,0.5)", background: "#000" }}>
+              {/* "Video Sponsor Overlay" (Admin → Sponsors & Ads): top right of the big player */}
+              <SponsorBanner variant="overlay" placements={["video_overlay"]} style={{ top: 16, bottom: "auto", right: 16 }} />
               {heroFile && !heroGated && (
                 <video preload="metadata"
                   ref={videoRef}
@@ -862,7 +867,7 @@ const Home = () => {
           </main>
 
           {/* ── RIGHT SIDEBAR (Live Videos) ── */}
-          <aside className="hero-v3-sidebar-right" style={{ display: "flex", flexDirection: "column", height: "600px", marginTop: "80px" }}>
+          <aside className="hero-v3-sidebar-right" style={{ display: "flex", flexDirection: "column", minHeight: "600px", marginTop: "80px" }}>
             <div style={{ textAlign: "right", marginBottom: "8px", flexShrink: 0 }}>
               <Link to="/streams" style={{ textDecoration: "none" }}>
                 <span style={{ color: "#FF6A00", fontSize: "14px", fontWeight: "700", cursor: "pointer" }}>View All Streams &gt;</span>
@@ -896,6 +901,8 @@ const Home = () => {
                 );
               })}
             </div>
+            {/* Sponsor spot 2: "Homepage Sidebar" — under the streams */}
+            <SponsorBanner variant="sidebar" placements={["homepage_sidebar"]} style={{ marginTop: 15 }} />
           </aside>
 
         </div>
@@ -979,8 +986,8 @@ const Home = () => {
 
       </header>
 
-      {/* Sponsors from Admin → Sponsorships (renders nothing when none are active) */}
-      <SponsorBanner placements={["homepage_top_banner", "homepage", "homepage_sidebar", "featured"]} />
+      {/* Sponsor spot 3: "Homepage General" (each placement has its own spot; nothing shows when none is active) */}
+      <SponsorBanner placements={["homepage"]} />
 
       {/* ══════════════════ NEWEST RECORDS ACHIEVERS ══════════════════ */}
       <section className="section newest-section">
@@ -1120,6 +1127,9 @@ const Home = () => {
           </div>
         </div>
       </section>
+
+      {/* Sponsor spot 4: "Featured Sponsor" — beside the Featured Record Holders */}
+      <SponsorBanner placements={["featured"]} />
 
       {/* ══════════════════ FEATURED RECORD HOLDERS ══════════════════ */}
       <section className="section holders-section">

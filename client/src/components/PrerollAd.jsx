@@ -9,7 +9,22 @@ import { API_URL, apiCall, formatProductImage } from "../utils/api";
 import { embedUrlFor } from "./EvidencePreview";
 
 let adsPromise = null;
+// Admin → Sponsors & Ads → Preview opens a record page with ?sponsorPreview=<id>: that ad plays every time
+const previewAd = () => {
+  try {
+    const id = new URLSearchParams(window.location.search).get("sponsorPreview");
+    const u = JSON.parse(localStorage.getItem("userInfo") || "null");
+    if (!id || !u?.isAdmin) return null;
+    return apiCall(`/sponsors/preview/${encodeURIComponent(id)}`, "GET", null, u.token)
+      .then((s) => (s && s.placement === "video_preroll" && s.video_url ? [s] : null)).catch(() => null);
+  } catch { return null; }
+};
 const loadAds = () => {
+  const preview = previewAd();
+  if (preview) return preview.then((p) => p || loadAdsLive());
+  return loadAdsLive();
+};
+const loadAdsLive = () => {
   if (!adsPromise) {
     adsPromise = apiCall("/sponsors?placement=video_preroll", "GET")
       .then((list) => (Array.isArray(list) ? list.filter((s) => s.video_url) : []))
@@ -79,7 +94,7 @@ function AdPlayer({ ad, onDone }) {
 }
 
 export default function PrerollAd({ contentKey, fill = false, children }) {
-  const [state, setState] = useState(() => (contentKey && alreadySeen(contentKey) ? { done: true } : { loading: true }));
+  const [state, setState] = useState(() => (contentKey && alreadySeen(contentKey) && !/[?&]sponsorPreview=/.test(window.location.search) ? { done: true } : { loading: true }));
   useEffect(() => {
     if (state.done || !state.loading) return undefined;
     let cancelled = false;

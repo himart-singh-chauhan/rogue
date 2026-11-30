@@ -143,7 +143,10 @@ const adRequest = async (req, res) => {
     const subject = `Advertising request: ${company}`;
     const { error } = await supabase.from('contact_messages').insert([{ name: `${name} (${company})`, email, subject, message: body }]);
     if (error) throw error;
-    await notifyAdmins({ subject, body: `${company} wants to advertise on AMPEX.\n\n${body}`, link: `${siteUrl()}/admin`, linkText: 'Open Sponsors & Ads' });
+    await notifyAdmins({
+      subject, body: `${company} wants to advertise on AMPEX.\n\n${body}`, link: `${siteUrl()}/admin?tab=inquiries`, linkText: 'Open Inquiries',
+      team: { name: `${name} · ${company}`, email, message: body, boxTitle: 'ADVERTISING REQUEST', intro: ['A company wants to advertise on Ampex World Records.', 'Please review the request and reply to them.'], outro: [] },
+    });
     res.status(201).json({ message: "Thanks! We received your request and will email you within 1–2 business days with the next steps." });
   } catch (e) {
     console.error('Ad request error:', e.message);

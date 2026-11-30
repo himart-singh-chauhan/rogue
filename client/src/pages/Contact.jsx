@@ -99,15 +99,6 @@ const Contact = () => {
               </p>
             </div>
 
-            {/* RESPONSE TIME BOX */}
-            <div style={{ background: "#161616", padding: "40px", borderRadius: "24px", border: "1px solid rgba(255,255,255,0.05)", width: "320px", position: "relative", overflow: "hidden" }}>
-              <div style={{ color: "rgba(255,255,255,0.4)", fontSize: "12px", fontWeight: "800", textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: "12px" }}>
-                WE REPLY BY EMAIL
-              </div>
-              <div style={{ fontSize: "22px", fontWeight: "900", color: "white", lineHeight: "1.3" }}>
-                Every message is answered by a member of the AMPEX team.
-              </div>
-            </div>
           </div>
 
           {/* QUICK ACCESS & FORM */}
@@ -165,6 +156,7 @@ const Contact = () => {
                 <div style={{ textAlign: "center", padding: "40px 0" }}>
                   <div style={{ color: "#FF6A00", fontSize: "24px", fontWeight: "950", marginBottom: "16px" }}>MESSAGE SENT</div>
                   <p style={{ color: "rgba(255,255,255,0.6)" }}>Thank you for reaching out to AMPEX World Records. We emailed you a copy of your message and will reply soon. If you don't see our email, check your Junk, Spam or Promotions folder.</p>
+                  <p style={{ color: "rgba(255,255,255,0.45)", fontSize: "13px", lineHeight: 1.6, marginTop: "12px" }}>Every message is answered by a member of the AMPEX team. We reply by email.</p>
                   <button onClick={() => setSuccess(false)} style={{ marginTop: "32px", background: "transparent", border: "1px solid #FF6A00", color: "#FF6A00", padding: "12px 24px", borderRadius: "100px", cursor: "pointer", fontWeight: "800" }}>SEND ANOTHER</button>
                 </div>
               ) : (

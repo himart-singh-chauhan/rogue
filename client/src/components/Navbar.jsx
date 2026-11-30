@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ArrowRight, Menu, X, User, LogOut, ChevronDown, BarChart3, Users, FileText, Settings, DollarSign, CreditCard, Layers, Target, Shield, ClipboardList, Sparkles, MessageSquare, ShieldAlert, Image, Layout, Lock, Server, TrendingUp, Megaphone, Crown, Home, Video, Tag, Gift, Mail, Award } from "lucide-react";
+import { ArrowRight, Menu, X, User, LogOut, ChevronDown, BarChart3, Users, FileText, Settings, DollarSign, CreditCard, Layers, Target, Shield, ClipboardList, Sparkles, MessageSquare, ShieldAlert, Image, Layout, Lock, Server, TrendingUp, Megaphone, Crown, Home, Video, Tag, Gift, Mail, Award, Inbox } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
 const Navbar = () => {
@@ -48,6 +48,7 @@ const Navbar = () => {
     { label: "Adjudicators", icon: <Shield size={16} />, to: "/admin?tab=adjudicators" },
     { label: "Verification Queue", icon: <ClipboardList size={16} />, to: "/admin?tab=verification-queue" },
     { label: "AI Controls", icon: <Sparkles size={16} />, to: "/admin?tab=aiVerification" },
+    { label: "Inquiries (Contact Us)", icon: <Inbox size={16} />, to: "/admin?tab=inquiries" },
     { label: "Communications", icon: <MessageSquare size={16} />, to: "/admin?tab=communications" },
     { label: "Email Members", icon: <Mail size={16} />, to: "/admin?tab=emails" },
     { label: "Moderation", icon: <ShieldAlert size={16} />, to: "/admin?tab=moderation" },

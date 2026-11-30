@@ -40,6 +40,8 @@ import AdminHomepageHero from "../components/admin/AdminHomepageHero";
 import AdminAuthPage from "../components/admin/AdminAuthPage";
 import AdminAdPricing from "../components/admin/AdminAdPricing";
 import SponsorAdFields from "../components/admin/SponsorAdFields";
+import AdminSponsorOrder from "../components/admin/AdminSponsorOrder";
+import AdminInquiries from "../components/admin/AdminInquiries";
 import CategorySelect from "../components/admin/CategorySelect";
 import { SHOP_CATEGORIES, AUTHORIZATION_CATEGORIES, normalizeShopCategory } from "../utils/shopCategories";
 
@@ -66,8 +68,45 @@ const SPONSOR_SIZES = {
 const SPONSOR_PAGE = {
   homepage_top_banner: "/", homepage_sidebar: "/", homepage: "/", featured: "/", footer: "/", footer_sponsor: "/",
   live_event: "/events", livestream: "/events", video_overlay: "/events", shop: "/shop",
-  records: "/explore-records", record_page: "/explore-records", rankings: "/leaderboard", challenges: "/challenge", profiles: "/profile",
-  video_preroll: "/explore-records",
+  records: "/explore-records", record_page: "/record", rankings: "/leaderboard", challenges: "/challenge", profiles: "/profile",
+  video_preroll: "/record",
+};
+SPONSOR_PAGE.video_overlay = "/"; SPONSOR_PAGE.livestream = "/stream";
+// Shown under "Placement" in the sponsor form
+const SPONSOR_WHERE = {
+  homepage_top_banner: "Homepage, at the very top above the headline.",
+  homepage_sidebar: "Homepage, small card in the right-hand column under the streams.",
+  homepage: "Homepage, the big sponsor spot under the main video.",
+  featured: "Homepage, just above Featured Record Holders.",
+  live_event: "Live Events page, near the bottom.",
+  livestream: "Each live stream page, under the player.",
+  video_overlay: "Small logo or video in the corner of the homepage big player, the Live Events player and each stream player.",
+  video_preroll: "Plays before record videos, replays and live streams (10 sec / 30 sec / 1 min).",
+  footer_sponsor: "Footer of every page, as a logo.",
+  footer: "Footer of every page, as a logo.",
+  shop: "Shop page.",
+  records: "Explore Records and Try These Records pages.",
+  record_page: "Each record's page, under the record.",
+  rankings: "Rankings and leaderboard pages.",
+  challenges: "Challenge page.",
+  profiles: "Member profile pages, as a slim wide banner (about 1920 × 400).",
+};
+// Record and stream spots need a real record / stream to preview on
+const openSponsorPreview = async (sp) => {
+  const w = window.open("about:blank", "_blank");
+  let path = SPONSOR_PAGE[sp.placement] || "/";
+  try {
+    if (path === "/record") {
+      const d = await apiCall("/records/explore/all?limit=1", "GET");
+      path = d?.records?.[0]?.id ? `/record/${d.records[0].id}` : "/explore-records";
+    } else if (path === "/stream") {
+      const evs = await apiCall("/events", "GET");
+      const e = (Array.isArray(evs) ? evs : []).find((x) => /^[0-9a-f-]{36}$/i.test(String(x.id || "")));
+      path = e ? `/stream/${e.id}` : "/events";
+    }
+  } catch { /* fall back to the page itself */ }
+  const url = `${path}${path.includes("?") ? "&" : "?"}sponsorPreview=${encodeURIComponent(sp.id)}`;
+  if (w) w.location.href = url; else window.location.href = url;
 };
 
 // Event status from the real event data (not from its position in the list)
@@ -247,6 +286,7 @@ const Admin = () => {
   const [auditLogs, setAuditLogs] = useState([]);
   const [apiKeys, setApiKeys] = useState([]);
   const [sponsors, setSponsors] = useState([]);
+  const [arrangeSponsors, setArrangeSponsors] = useState(false); // Sponsors & Ads → Arrange order
   const [sponsorSearchQuery, setSponsorSearchQuery] = useState("");
   const [sponsorFilterStatus, setSponsorFilterStatus] = useState("all");
   const [selectedSponsor, setSelectedSponsor] = useState(null);
@@ -6861,12 +6901,25 @@ const Admin = () => {
                       style={{ background: "rgba(255,255,255,0.05)", color: "white", border: "1px solid rgba(255,255,255,0.1)", padding: "12px 20px", borderRadius: "100px", fontSize: "13px", fontWeight: "800", cursor: "pointer" }}>
                       🔄 REFRESH
                     </button>
+                    <button onClick={() => { setArrangeSponsors((v) => !v); setSponsorFormMode(null); setSelectedSponsor(null); }}
+                      style={{ background: "rgba(255,255,255,0.05)", color: "white", border: "1px solid rgba(255,255,255,0.1)", padding: "12px 20px", borderRadius: "100px", fontSize: "13px", fontWeight: "800", cursor: "pointer" }}>
+                      ↕ ARRANGE ORDER
+                    </button>
                     <button onClick={openAddForm}
                       style={{ background: "#FF5500", color: "white", border: "none", padding: "12px 24px", borderRadius: "100px", fontSize: "13px", fontWeight: "900", cursor: "pointer", display: "flex", alignItems: "center", gap: "8px", boxShadow: "0 4px 20px rgba(255,85,0,0.3)" }}>
                       <Plus size={16} /> ADD SPONSOR
                     </button>
                   </div>
                 </div>
+
+                {arrangeSponsors && (
+                  <AdminSponsorOrder
+                    sponsors={sponsors}
+                    placementLabel={(v) => PLACEMENTS.find((pl) => pl.value === v)?.label || v}
+                    onSaved={(list) => setSponsors(list)}
+                    onClose={() => setArrangeSponsors(false)}
+                  />
+                )}
 
                 <AdminAdPricing />
 
@@ -6903,6 +6956,7 @@ const Admin = () => {
                         <select value={sponsorForm.placement || "homepage"} onChange={e => setSponsorForm(p => ({ ...p, placement: e.target.value }))} style={{ ...inputStyle }}>
                           {PLACEMENTS.map(pl => <option key={pl.value} value={pl.value}>{pl.label}</option>)}
                         </select>
+                        {SPONSOR_WHERE[sponsorForm.placement || "homepage"] && <div style={{ fontSize: "11px", color: "#888", marginTop: "6px" }}>Shows on: {SPONSOR_WHERE[sponsorForm.placement || "homepage"]}</div>}
                       </div>
                       <div>
                         <label style={labelStyle}>Package Type</label>
@@ -7025,7 +7079,7 @@ const Admin = () => {
 
                 {/* DETAIL VIEW */}
                 {selectedSponsor && !sponsorFormMode && (
-                  <div style={{ background: "#111", border: "1px solid rgba(255,255,255,0.05)", borderRadius: "20px", padding: "28px", marginBottom: "28px" }}>
+                  <div id="sponsor-detail" style={{ background: "#111", border: "1px solid rgba(255,255,255,0.05)", borderRadius: "20px", padding: "28px", marginBottom: "28px", scrollMarginTop: "100px" }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "24px" }}>
                       <div style={{ display: "flex", gap: "20px", alignItems: "center" }}>
                         {selectedSponsor.logo_url
@@ -7129,7 +7183,7 @@ const Admin = () => {
                       const isExpired = sponsor.end_date && new Date(sponsor.end_date) < now;
                       return (
                         <div key={sponsor.id}
-                          onClick={() => { setSelectedSponsor(sponsor); setSponsorFormMode(null); }}
+                          onClick={() => { setSelectedSponsor(sponsor); setSponsorFormMode(null); setTimeout(() => document.getElementById("sponsor-detail")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); }}
                           style={{ background: "#111", border: selectedSponsor?.id === sponsor.id ? "1px solid rgba(255,85,0,0.4)" : "1px solid rgba(255,255,255,0.05)", borderRadius: "20px", overflow: "hidden", cursor: "pointer", transition: "border-color 0.2s" }}
                           onMouseEnter={e => { if (selectedSponsor?.id !== sponsor.id) e.currentTarget.style.borderColor = "rgba(255,255,255,0.12)"; }}
                           onMouseLeave={e => { if (selectedSponsor?.id !== sponsor.id) e.currentTarget.style.borderColor = "rgba(255,255,255,0.05)"; }}>
@@ -7173,12 +7227,12 @@ const Admin = () => {
 
                             {/* Actions */}
                             <div style={{ display: "flex", gap: "8px" }} onClick={e => e.stopPropagation()}>
-                              <button onClick={() => { setSelectedSponsor(sponsor); setSponsorFormMode(null); }}
+                              <button onClick={() => { setSelectedSponsor(sponsor); setSponsorFormMode(null); setTimeout(() => document.getElementById("sponsor-detail")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); }}
                                 style={{ flex: 1, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)", color: "white", padding: "7px", borderRadius: "8px", fontSize: "11px", fontWeight: "700", cursor: "pointer" }}>👁 View</button>
                               <button onClick={() => openEditForm(sponsor)}
                                 style={{ flex: 1, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)", color: "white", padding: "7px", borderRadius: "8px", fontSize: "11px", fontWeight: "700", cursor: "pointer" }}>✏️ Edit</button>
-                              <a href={`${SPONSOR_PAGE[sponsor.placement] || "/"}?sponsorPreview=${sponsor.id}`} target="_blank" rel="noopener noreferrer" title="See it on its page (only you see the preview)"
-                                style={{ flex: 1, background: "rgba(255,106,0,0.1)", border: "1px solid rgba(255,106,0,0.3)", color: "#FF6A00", padding: "7px", borderRadius: "8px", fontSize: "11px", fontWeight: 800, textAlign: "center", textDecoration: "none" }}>Preview</a>
+                              <button type="button" onClick={() => openSponsorPreview(sponsor)} title="See it on the page where it shows (only you see the preview)"
+                                style={{ flex: 1, background: "rgba(255,106,0,0.1)", border: "1px solid rgba(255,106,0,0.3)", color: "#FF6A00", padding: "7px", borderRadius: "8px", fontSize: "11px", fontWeight: 800, textAlign: "center", cursor: "pointer" }}>Preview</button>
                               <button onClick={() => toggleStatus(sponsor)}
                                 style={{ flex: 1, background: sponsor.active_status ? "rgba(239,68,68,0.08)" : "rgba(34,197,94,0.08)", border: "none", color: sponsor.active_status ? "#ef4444" : "#22c55e", padding: "7px", borderRadius: "8px", fontSize: "11px", fontWeight: "700", cursor: "pointer" }}>
                                 {sponsor.active_status ? "Deactivate" : "Activate"}
@@ -7243,6 +7297,9 @@ const Admin = () => {
           {/* ==================== COUPONS MANAGEMENT ==================== */}
 
           {/* ==================== HOMEPAGE CONTROL ==================== */}
+          {/* ==================== INQUIRIES (Contact Us inbox) ==================== */}
+          {activeTab === "inquiries" && <AdminInquiries />}
+
           {activeTab === "homepageControl" && (
             <div>
               <AdminHomepageHero />

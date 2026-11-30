@@ -16,19 +16,20 @@ router.get('/', async (req, res) => {
   try {
     const placements = String(req.query.placement || '').split(',').map((p) => p.trim()).filter(Boolean);
     const now = new Date().toISOString();
-    const build = (columns) => {
+    const build = (columns, sorted = true) => {
       let query = supabase
         .from('sponsors')
         .select(columns)
         .eq('active_status', true)
-        .or(`start_date.is.null,start_date.lte.${now}`)
-        .order('created_at', { ascending: false })
-        .limit(20);
+        .or(`start_date.is.null,start_date.lte.${now}`);
+      if (sorted) query = query.order('sort_order', { ascending: true, nullsFirst: false });
+      query = query.order('created_at', { ascending: false }).limit(20);
       if (placements.length) query = query.in('placement', placements);
       return query;
     };
     let { data, error } = await build(PUBLIC_COLUMNS);
-    if (missingColumn(error)) ({ data, error } = await build(BASE_COLUMNS));
+    if (error && /sort_order/.test(error.message || '')) ({ data, error } = await build(PUBLIC_COLUMNS, false));
+    if (missingColumn(error)) ({ data, error } = await build(BASE_COLUMNS, false));
     if (error) throw error;
     // end_date counts through the whole of its day
     const now2 = new Date();

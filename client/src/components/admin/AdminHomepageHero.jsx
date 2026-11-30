@@ -6,8 +6,8 @@ import ImageUploadField from "./ImageUploadField";
 import VideoUploadField from "./VideoUploadField";
 
 const MODES = [
-  ["video", "A video", "An advertisement, commercial or advertiser video you upload or link."],
-  ["event", "An event's live stream", "Shows the stream of an event (free events play right on the homepage)."],
+  ["video", "A video", "Any video: upload one, paste a YouTube / Vimeo link, or pick one from Video Management."],
+  ["event", "An event's live stream or replay", "Shows an event: live while it streams, its replay afterwards (free events play right on the homepage)."],
   ["auto", "Featured event (automatic)", "The featured event from Live Events, as before."],
 ];
 const KINDS = [["advertisement", "Advertisement"], ["commercial", "Commercial"], ["advertiser", "Advertiser video"], ["live", "Live stream"]];
@@ -16,6 +16,7 @@ export default function AdminHomepageHero() {
   const api = useAdminApi();
   const [form, setForm] = useState(null);
   const [events, setEvents] = useState([]);
+  const [library, setLibrary] = useState([]); // videos from Admin → Video Management
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState(null);
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v?.target ? v.target.value : v }));
@@ -28,7 +29,17 @@ export default function AdminHomepageHero() {
   useEffect(() => {
     apiCall("/settings/homepage-hero", "GET").then(setForm).catch(() => setForm({ mode: "auto", kind: "advertisement" }));
     apiCall("/events", "GET").then((l) => setEvents(Array.isArray(l) ? l : [])).catch(() => {});
+    Promise.all(["/admin/videos/featured", "/admin/videos/newest", "/admin/videos/record"].map((u) => api(u).catch(() => [])))
+      .then((lists) => {
+        const seen = new Set();
+        setLibrary(lists.flat().filter((v) => v && v.video_url && !seen.has(v.video_url) && seen.add(v.video_url)));
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const fromLibrary = (id, apply) => {
+    const v = library.find((x) => String(x.id) === String(id));
+    if (v) apply({ videoUrl: v.video_url, posterUrl: v.thumbnail_url && v.thumbnail_url !== "pending_upload" ? v.thumbnail_url : "", title: v.title || "" });
+  };
 
   const save = async () => {
     setSaving(true);
@@ -55,7 +66,15 @@ export default function AdminHomepageHero() {
           <Field label="What is it">
             <select style={ui.input} value={form.kind} onChange={set("kind")}>{KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
           </Field>
-          <VideoUploadField label="Video" value={form.videoUrl} onChange={set("videoUrl")} hint="Uploaded videos play with the site's controls; YouTube / Vimeo links play muted with a Sound on button." />
+          {library.length > 0 && (
+            <Field label="Pick one of your videos (Video Management)">
+              <select style={ui.input} value="" onChange={(e) => fromLibrary(e.target.value, (v) => setForm((f) => ({ ...f, ...v, posterUrl: v.posterUrl || f.posterUrl, title: f.title || v.title })))}>
+                <option value="">Choose a video…</option>
+                {library.map((v) => <option key={v.id} value={v.id}>{v.title || v.video_url}{v.category ? ` · ${v.category}` : ""}</option>)}
+              </select>
+            </Field>
+          )}
+          <VideoUploadField label="Video" value={form.videoUrl} onChange={set("videoUrl")} hint="Upload a video, paste a YouTube / Vimeo link, or pick one above. Uploaded videos play with the site's controls; YouTube / Vimeo links play muted with a Sound on button." />
           <ImageUploadField label="Cover picture (shown before it plays)" value={form.posterUrl || ""} onChange={set("posterUrl")} previewHeight={100} />
           <Field label="Title (small, bottom left)"><input style={ui.input} maxLength={120} value={form.title || ""} onChange={set("title")} placeholder="e.g. Train like a record holder" /></Field>
           <Field label="Short line under the title (optional)"><input style={ui.input} maxLength={200} value={form.subtitle || ""} onChange={set("subtitle")} /></Field>
@@ -69,7 +88,7 @@ export default function AdminHomepageHero() {
         <Field label="Event">
           <select style={ui.input} value={form.eventId || ""} onChange={set("eventId")}>
             <option value="">Choose an event…</option>
-            {events.map((e) => <option key={e.id} value={e.id}>{e.title} · {e.isLive ? "LIVE" : new Date(e.date).toLocaleDateString()}{e.isPaid ? " · paid" : ""}</option>)}
+            {events.map((e) => <option key={e.id} value={e.id}>{e.title} · {e.isLive ? "LIVE" : new Date(e.date) < new Date() ? `replay · ${new Date(e.date).toLocaleDateString()}` : new Date(e.date).toLocaleDateString()}{e.isPaid ? " · paid" : ""}</option>)}
           </select>
         </Field>
       )}
@@ -102,11 +121,19 @@ export default function AdminHomepageHero() {
                 <Field label="Event">
                   <select style={ui.input} value={it.eventId || ""} onChange={(e) => setItem(i, { eventId: e.target.value })}>
                     <option value="">Choose an event…</option>
-                    {events.map((e) => <option key={e.id} value={e.id}>{e.title} · {e.isLive ? "LIVE" : new Date(e.date).toLocaleDateString()}</option>)}
+                    {events.map((e) => <option key={e.id} value={e.id}>{e.title} · {e.isLive ? "LIVE" : new Date(e.date) < new Date() ? `replay · ${new Date(e.date).toLocaleDateString()}` : new Date(e.date).toLocaleDateString()}</option>)}
                   </select>
                 </Field>
               ) : (
                 <>
+                  {library.length > 0 && (
+                    <Field label="Pick one of your videos (Video Management)">
+                      <select style={ui.input} value="" onChange={(e) => fromLibrary(e.target.value, (v) => setItem(i, { videoUrl: v.videoUrl, posterUrl: v.posterUrl || it.posterUrl, title: it.title || v.title }))}>
+                        <option value="">Choose a video…</option>
+                        {library.map((v) => <option key={v.id} value={v.id}>{v.title || v.video_url}</option>)}
+                      </select>
+                    </Field>
+                  )}
                   <VideoUploadField label="Video" value={it.videoUrl} onChange={(v) => setItem(i, { videoUrl: v })} hint="Opens in a pop-up player. Visitors are asked to sign up or sign in first." />
                   <ImageUploadField label="Picture on the small card (optional; YouTube videos use their own)" value={it.posterUrl || ""} onChange={(v) => setItem(i, { posterUrl: v })} previewHeight={80} />
                   <Field label="Title"><input style={ui.input} maxLength={120} value={it.title || ""} onChange={(e) => setItem(i, { title: e.target.value })} placeholder="e.g. Most push-ups in 1 minute" /></Field>

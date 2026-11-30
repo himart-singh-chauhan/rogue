@@ -124,9 +124,17 @@ const POSITIONS = ["center", "top", "bottom", "left", "right"];
 const fitOf = (s) => (s?.image_fit === "cover" ? "cover" : "contain");
 const positionOf = (s) => (POSITIONS.includes(s?.image_position) ? s.image_position : "center");
 
-const SponsorBanner = ({ placements = [], variant = "banner", style }) => {
+/**
+ * Extra options:
+ *   slim            wide and short (about 1920 × 400), e.g. member profiles
+ *   videoMaxHeight  cap for a commercial's height (the homepage top banner stays compact)
+ *   variant "sidebar"  a small card for a side column (homepage sidebar)
+ */
+const SponsorBanner = ({ placements = [], variant = "banner", style, slim = false, videoMaxHeight }) => {
   const [sponsors, setSponsors] = useState([]);
   const [index, setIndex] = useState(0);
+  const [overlayClosed, setOverlayClosed] = useState(false);
+  const rootRef = useRef(null);
   const key = placements.join(",");
 
   useEffect(() => {
@@ -168,6 +176,14 @@ const SponsorBanner = ({ placements = [], variant = "banner", style }) => {
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sponsors.length, variant, index, currentMode, currentIsFile]);
+
+  const isPreview = !!sponsors[0]?._preview;
+  useEffect(() => {
+    if (!isPreview) return undefined;
+    const t = setTimeout(() => rootRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 900);
+    return () => clearTimeout(t);
+  }, [isPreview]);
+  const previewRing = isPreview ? { outline: "3px dashed #F59E0B", outlineOffset: 4 } : {};
 
   const visible = variant === "compact" ? sponsors : sponsors.slice(index, index + 1);
   useEffect(() => {
@@ -213,11 +229,27 @@ const SponsorBanner = ({ placements = [], variant = "banner", style }) => {
 
   if (variant === "overlay") {
     const img = s.logo_url || s.banner_url;
+    if (!img && s.video_url) {
+      if (overlayClosed) return null;
+      return (
+        <div ref={rootRef} aria-label={`Sponsored by ${s.company_name}`}
+          style={{ position: "absolute", right: 16, bottom: 16, zIndex: 11, width: "min(280px, 45%)", borderRadius: 12, overflow: "hidden", background: "#000", border: "1px solid rgba(255,255,255,0.18)", boxShadow: "0 10px 30px rgba(0,0,0,0.5)", ...previewRing, ...style }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "5px 8px", background: "rgba(0,0,0,0.85)" }}>
+            <span style={{ fontSize: 9, fontWeight: 800, letterSpacing: "1.2px", color: "rgba(255,255,255,0.7)", textTransform: "uppercase", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Sponsored by {s.company_name}</span>
+            <button type="button" aria-label="Close sponsor video" onClick={() => setOverlayClosed(true)} style={{ background: "none", border: "none", color: "white", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: 0 }}>×</button>
+          </div>
+          <div style={{ position: "relative", width: "100%", aspectRatio: "16 / 9" }}>
+            <SponsorVideo key={`${s.id}-${index}`} url={s.video_url} title={`${s.company_name} commercial`} loop={sponsors.length < 2} onEnded={sponsors.length > 1 ? next : undefined} />
+          </div>
+        </div>
+      );
+    }
     return (
       <Tag
+        ref={rootRef}
         {...linkProps(s)}
         aria-label={`Sponsored by ${s.company_name}`}
-        style={{ position: "absolute", right: 16, bottom: 16, zIndex: 11, display: "flex", alignItems: "center", gap: 10, maxWidth: "min(260px, 60%)", background: "rgba(0,0,0,0.6)", backdropFilter: "blur(8px)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 12, padding: "8px 12px", textDecoration: "none", color: "white", ...style }}
+        style={{ position: "absolute", right: 16, bottom: 16, zIndex: 11, display: "flex", alignItems: "center", gap: 10, maxWidth: "min(260px, 60%)", background: "rgba(0,0,0,0.6)", backdropFilter: "blur(8px)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 12, padding: "8px 12px", textDecoration: "none", color: "white", ...previewRing, ...style }}
       >
         <span style={{ fontSize: 9, fontWeight: 800, letterSpacing: "1.2px", color: "rgba(255,255,255,0.6)", textTransform: "uppercase", whiteSpace: "nowrap" }}>Sponsored by</span>
         {img ? (
@@ -232,6 +264,31 @@ const SponsorBanner = ({ placements = [], variant = "banner", style }) => {
   const fit = fitOf(s);
   const position = positionOf(s);
   const mode = modeOf(s);
+
+  if (variant === "sidebar") {
+    const img = s.banner_url || s.logo_url;
+    const sideVideo = mode !== "banner" ? s.video_url : null;
+    const href = safeHref(s.link_url);
+    return (
+      <div ref={rootRef} style={{ borderRadius: 12, overflow: "hidden", background: "#111", boxShadow: "0 4px 12px rgba(0,0,0,0.15)", ...previewRing, ...style }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, padding: "6px 10px", background: "#000" }}>
+          <span style={{ fontSize: 9, fontWeight: 800, letterSpacing: "1.2px", color: "rgba(255,255,255,0.6)", textTransform: "uppercase", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Sponsored{s.company_name ? ` · ${s.company_name}` : ""}</span>
+          {href && <a {...linkProps(s)} style={{ fontSize: 10, fontWeight: 900, color: "#FF6A00", textDecoration: "none", whiteSpace: "nowrap" }}>Visit →</a>}
+        </div>
+        {sideVideo ? (
+          <div style={{ position: "relative", width: "100%", aspectRatio: "16 / 9" }}>
+            <SponsorVideo key={`${s.id}-${index}`} url={sideVideo} title={`${s.company_name} commercial`} loop={sponsors.length < 2} onEnded={sponsors.length > 1 ? next : undefined} />
+          </div>
+        ) : img ? (
+          <a {...linkProps(s)} style={{ display: "block", background: "#111" }}>
+            <img src={formatProductImage(img)} alt={s.company_name} loading="lazy" decoding="async" style={{ display: "block", width: "100%", height: "auto", maxHeight: 220, objectFit: "contain" }} />
+          </a>
+        ) : (
+          <div style={{ padding: 12, color: "white", fontWeight: 900 }}>{s.company_name}</div>
+        )}
+      </div>
+    );
+  }
   const bannerSrc = s.banner_url && mode !== "video" ? formatProductImage(s.banner_url) : null;
   const video = mode !== "banner" ? s.video_url : null;
   const href = safeHref(s.link_url);
@@ -239,19 +296,21 @@ const SponsorBanner = ({ placements = [], variant = "banner", style }) => {
   if (video) {
     // A commercial: the video can't sit inside a link (its buttons would open the sponsor's site)
     return (
-      <section style={{ padding: "32px 0", ...style }}>
-        <div className="container">
+      <section ref={rootRef} style={{ padding: "32px 0", ...style }}>
+        <div className="container" style={previewRing}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 10, flexWrap: "wrap" }}>
             <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: "1.5px", color: "#888", textTransform: "uppercase" }}>Sponsored{s.company_name ? ` · ${s.company_name}` : ""}{s._preview && <span style={{ color: "#F59E0B", marginLeft: 8 }}>· PREVIEW (only admins see this)</span>}</span>
             {href && <a {...linkProps(s)} style={{ fontSize: 12, fontWeight: 900, color: "#FF5500", textDecoration: "none" }}>Visit {s.company_name || "sponsor"} →</a>}
           </div>
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "stretch", borderRadius: 16, overflow: "hidden", background: "#000", boxShadow: "0 10px 30px rgba(0,0,0,0.15)" }}>
+          <div style={videoMaxHeight && !bannerSrc
+            ? { display: "flex", justifyContent: "center" } /* a compact commercial: centred, no black bars beside it */
+            : { display: "flex", flexWrap: "wrap", alignItems: "stretch", borderRadius: 16, overflow: "hidden", background: "#000", boxShadow: "0 10px 30px rgba(0,0,0,0.15)" }}>
             {bannerSrc && (
               <a {...(href ? linkProps(s) : {})} style={{ position: "relative", flex: "1 1 50%", minWidth: "min(100%, 320px)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", background: "#111" }}>
                 <img src={bannerSrc} alt={s.company_name} loading="lazy" decoding="async" style={{ display: "block", width: "100%", height: "100%", maxHeight: "min(420px, 70vw)", objectFit: fit, objectPosition: position }} />
               </a>
             )}
-            <div style={{ position: "relative", flex: bannerSrc ? "1 1 46%" : "1 1 100%", minWidth: "min(100%, 280px)", aspectRatio: "16 / 9", maxHeight: bannerSrc ? "min(420px, 70vw)" : "min(620px, 56vw)" }}>
+            <div style={{ position: "relative", flex: bannerSrc ? "1 1 46%" : "1 1 100%", minWidth: "min(100%, 280px)", aspectRatio: "16 / 9", maxHeight: videoMaxHeight || (bannerSrc ? "min(420px, 70vw)" : "min(620px, 56vw)"), ...(videoMaxHeight && !bannerSrc ? { maxWidth: `calc(${videoMaxHeight} * 16 / 9)`, width: "100%", borderRadius: 16, overflow: "hidden", background: "#000", boxShadow: "0 10px 30px rgba(0,0,0,0.15)" } : {}) }}>
               <SponsorVideo key={`${s.id}-${index}`} url={video} title={`${s.company_name} commercial`} loop={sponsors.length < 2} onEnded={sponsors.length > 1 ? next : undefined} />
             </div>
           </div>
@@ -260,8 +319,8 @@ const SponsorBanner = ({ placements = [], variant = "banner", style }) => {
     );
   }
   return (
-    <section style={{ padding: "32px 0", ...style }}>
-      <div className="container">
+    <section ref={rootRef} style={{ padding: slim ? "20px 0" : "32px 0", ...style }}>
+      <div className="container" style={previewRing}>
         <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: "1.5px", color: "#888", textTransform: "uppercase", marginBottom: 10 }}>Sponsored{s._preview && <span style={{ color: "#F59E0B", marginLeft: 8 }}>· PREVIEW (only admins see this)</span>}</div>
         <Tag
           {...linkProps(s)}
@@ -270,7 +329,7 @@ const SponsorBanner = ({ placements = [], variant = "banner", style }) => {
           {bannerSrc || video ? (
             <div style={{ display: "flex", flexWrap: "wrap", alignItems: "stretch" }}>
               {bannerSrc && (
-                <div style={{ position: "relative", flex: video ? "1 1 58%" : "1 1 100%", minWidth: "min(100%, 320px)", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <div style={{ position: "relative", flex: video ? "1 1 58%" : "1 1 100%", minWidth: "min(100%, 320px)", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", ...(slim ? { aspectRatio: "1920 / 400", maxHeight: 260 } : {}) }}>
                   {/* "Show the whole banner": the space beside a narrower banner is filled with a blurred copy of it, not black */}
                   {fit === "contain" && (
                     <img src={bannerSrc} alt="" aria-hidden="true" loading="lazy" decoding="async"
@@ -281,7 +340,9 @@ const SponsorBanner = ({ placements = [], variant = "banner", style }) => {
                     alt={s.company_name}
                     loading="lazy"
                     decoding="async"
-                    style={fit === "cover"
+                    style={slim
+                      ? { position: "relative", display: "block", width: "100%", height: "100%", objectFit: fit === "cover" ? "cover" : "contain", objectPosition: position }
+                      : fit === "cover"
                       ? { position: "relative", display: "block", width: "100%", height: "clamp(110px, 22vw, 260px)", objectFit: "cover", objectPosition: position }
                       : { position: "relative", display: "block", width: "100%", height: "auto", maxHeight: video ? "min(360px, 70vw)" : "min(560px, 90vw)", objectFit: "contain", objectPosition: position, margin: "0 auto" }}
                   />

@@ -27,8 +27,10 @@ const notifyMember = async ({ userId, senderId = null, subject, body }) => {
 /**
  * Tell the AMPEX admins about something they need to act on: a message in every admin's inbox and an email
  * to the AMPEX address (ADMIN_NOTIFY_EMAIL, or the Gmail account the site sends from). Never throws.
+ * The email uses the AMPEX TEAM template (not the member one). `team` fills its member-message box
+ * (name, email, message, attachments, alsoEmailedTo); `files` are attached to the email.
  */
-const notifyAdmins = async ({ subject, body, link, linkText = 'Open in admin' }) => {
+const notifyAdmins = async ({ subject, body, link, linkText = 'Open in admin', team, files }) => {
   try {
     const { data: admins } = await supabase.from('users').select('id').eq('is_admin', true).neq('account_status', 'banned');
     const text = link ? `${body}\n\n${linkText}: ${link}` : body;
@@ -36,8 +38,13 @@ const notifyAdmins = async ({ subject, body, link, linkText = 'Open in admin' })
     const email = require('./email'); // loaded here: email.js itself needs siteUrl from this file
     const to = String(process.env.ADMIN_NOTIFY_EMAIL || process.env.GMAIL_USER || process.env.SMTP_USER || '').trim();
     if (to && email.emailEnabled()) {
-      const msg = email.buildEmail({ subject, body, buttonText: link ? linkText : undefined, buttonUrl: link || undefined, member: { name: 'AMPEX Admin' }, kind: 'account' });
-      await email.send({ to, subject: msg.subject, html: msg.html, text: msg.text });
+      const msg = team
+        ? email.buildTeamEmail({ subject, buttonText: linkText, buttonUrl: link, ...team })
+        : email.buildTeamEmail({
+          subject, message: body, buttonText: linkText, buttonUrl: link, boxTitle: String(subject || 'AMPEX alert').toUpperCase(),
+          intro: ['There is something new on Ampex World Records for the team.', 'Please review it and follow up as needed.'], outro: [],
+        });
+      await email.send({ to, subject: msg.subject, html: msg.html, text: msg.text, ...(files?.length ? { attachments: files } : {}) });
     }
   } catch (e) {
     console.warn('[Admin alert] could not notify admins:', e.message);

@@ -113,8 +113,14 @@ router.delete('/orders/:id', deleteOrderByAdmin);
 router.get('/orders/customer/:email', getCustomerPurchaseHistoryByAdmin);
 
 // ✉️ Support Ticket Operations
-router.get('/contacts', getAllInquiries);
-router.delete('/contacts/:id', deleteInquiry);
+// Contact Us inbox (Admin → Inquiries): read, reply by email, mark, archive, delete
+{
+  const inbox = require('../controllers/contactController');
+  router.get('/contacts', inbox.listInquiries);
+  router.put('/contacts/:id', inbox.updateInquiry);
+  router.post('/contacts/:id/reply', inbox.replyInquiry);
+  router.delete('/contacts/:id', inbox.deleteInquiry);
+}
 
 // 💳 Dynamic Payments & Oversight Operations
 router.get('/payments', getPaymentsLedger);
@@ -188,6 +194,7 @@ router.put('/settings/fees', extras.updateFees); // record submission / challeng
 // 💰 Monetization, Sponsorships, Rankings & VIP (Phase 4)
 const { getSponsors, createSponsor, updateSponsor, deleteSponsor, trackSponsorClick, trackSponsorView, updateVipStatus, getRevenueMetrics, recalculateRankings } = require('../controllers/adminMonetizationController');
 router.get('/monetization/sponsors', getSponsors);
+router.put('/monetization/sponsors/order', require('../controllers/adminMonetizationController').reorderSponsors); // before /:id
 router.post('/monetization/sponsors', bannerUpload.fields([{ name: 'bannerImage', maxCount: 1 }, { name: 'logoImage', maxCount: 1 }]), createSponsor);
 router.put('/monetization/sponsors/:id', bannerUpload.fields([{ name: 'bannerImage', maxCount: 1 }, { name: 'logoImage', maxCount: 1 }]), updateSponsor);
 router.delete('/monetization/sponsors/:id', deleteSponsor);

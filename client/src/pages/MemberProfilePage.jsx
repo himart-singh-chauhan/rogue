@@ -733,7 +733,7 @@ export default function MemberProfilePage() {
       {composeOpen && profile && (
         <MessageComposer to={{ id: profile.id, name: profile.display_name }} onClose={() => setComposeOpen(false)} />
       )}
-      <SponsorBanner placements={["profiles"]} />
+      <SponsorBanner slim placements={["profiles"]} />
     </div>
   );
 }

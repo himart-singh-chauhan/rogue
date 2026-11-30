@@ -1435,6 +1435,7 @@ const Events = () => {
                 <div className="live-hero-grid" style={{ display: "grid", gridTemplateColumns: "minmax(0, 2.2fr) minmax(260px, 1fr)", gap: "20px", alignItems: "stretch" }}>
                   <style>{`@media (max-width: 900px) { .live-hero-grid { grid-template-columns: 1fr !important; } }`}</style>
                   <div style={{ position: "relative", width: "100%", aspectRatio: "16 / 9", background: "#000", borderRadius: "24px", overflow: "hidden", border: "1px solid rgba(255,106,0,0.35)" }}>
+                    <SponsorBanner variant="overlay" placements={["video_overlay"]} style={{ top: 16, bottom: "auto", right: 16 }} />
                     <PrerollAd fill contentKey={`event:${featuredEvent.id}`}>
                       <StreamPlayer eventId={featuredEvent.id} token={user?.token} title={featuredEvent.title} poster={featuredEvent.img} />
                     </PrerollAd>

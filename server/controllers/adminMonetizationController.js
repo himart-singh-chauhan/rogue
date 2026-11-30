@@ -14,11 +14,12 @@ const cleanVideoUrl = (v) => {
 // @route   GET /api/admin/monetization/sponsors
 const getSponsors = async (req, res) => {
   try {
-    const { data, error } = await supabase
-      .from('sponsors')
-      .select('*')
-      .order('created_at', { ascending: false });
-
+    // the admin's own order (Arrange order), newest first for any not arranged yet
+    let { data, error } = await supabase.from('sponsors').select('*')
+      .order('sort_order', { ascending: true, nullsFirst: false }).order('created_at', { ascending: false });
+    if (error && (error.code === '42703' || /sort_order/.test(error.message || ''))) {
+      ({ data, error } = await supabase.from('sponsors').select('*').order('created_at', { ascending: false }));
+    }
     if (error) throw error;
     res.status(200).json(data || []);
   } catch (error) {
@@ -40,6 +41,28 @@ const dbNotUpdated = (error) => error && (error.code === '42703' || AD_COLUMNS.s
 const placementNotAllowed = (error) => error && (error.code === '23514' || /sponsors_placement_check/.test(error.message || ''));
 const withoutAdFields = (row) => Object.fromEntries(Object.entries(row).filter(([k]) => !AD_COLUMNS.includes(k)));
 const NEEDS_UPDATE = 'The "Video Ad Before Videos" spot needs the Nov 25 database update first (2026-11-25_ads_and_members.sql).';
+// PUT /api/admin/monetization/sponsors/order  { ids: [...] }  (Arrange order, like the shop)
+const reorderSponsors = async (req, res) => {
+  const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(String) : [];
+  const isId = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+  if (!ids.length || ids.length > 1000 || !ids.every(isId) || new Set(ids).size !== ids.length) {
+    return res.status(400).json({ message: 'Send the sponsors in the order you want them.' });
+  }
+  try {
+    const results = await Promise.all(ids.map((id, i) => supabase.from('sponsors').update({ sort_order: (i + 1) * 10 }).eq('id', id)));
+    const failed = results.find((r) => r.error);
+    if (failed) {
+      if (failed.error.code === '42703' || /sort_order/.test(failed.error.message || '')) return res.status(400).json({ message: 'Arranging sponsors needs the Dec 1 database update first (2026-12-01_inbox_sponsor_order.sql).' });
+      throw failed.error;
+    }
+    await supabase.from('audit_logs').insert({ actor_id: req.user.id, action_type: 'reorder_sponsors', metadata: { count: ids.length } });
+    const { data } = await supabase.from('sponsors').select('*').order('sort_order', { ascending: true, nullsFirst: false }).order('created_at', { ascending: false });
+    res.json({ message: 'Sponsor order saved.', sponsors: data || [] });
+  } catch (error) {
+    res.status(500).json({ message: 'Could not save the sponsor order.', error: error.message });
+  }
+};
+
 const contentTypeOf = (v) => (['banner', 'video', 'both'].includes(v) ? v : 'banner');
 
 // @desc    Create a new sponsor
@@ -263,6 +286,7 @@ const recalculateRankings = async (req, res) => {
 };
 
 module.exports = {
+  reorderSponsors,
   getSponsors,
   createSponsor,
   updateSponsor,
