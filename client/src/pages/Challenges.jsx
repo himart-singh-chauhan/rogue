@@ -51,24 +51,16 @@ const Challenges = () => {
           participants: Number(record.challengeAttempts) || 0, // real challenge attempts
           difficulty: (record.category || "Open").toUpperCase(),
           img: record.thumbnail_url || record.image_url || "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=600&q=80",
-          status: record.status
+          status: record.status,
+          featured: !!record.is_featured
         }));
         
         setChallengeCards(mappedRecords);
         const uniqueCats = ["ALL", ...new Set(mappedRecords.map(r => r.cat))];
         setCategories(uniqueCats);
         
-        const localStatsStr = localStorage.getItem("rogue_local_stats");
-        let featuredId = null;
-        if (localStatsStr) {
-           const localStats = JSON.parse(localStatsStr);
-           const featuredKeys = Object.keys(localStats).filter(k => localStats[k].isFeatured);
-           if (featuredKeys.length > 0) {
-             featuredId = featuredKeys[0].replace('rogue_stat_', '');
-           }
-        }
-        
-        const featured = featuredId ? mappedRecords.find(r => r.id === featuredId) : mappedRecords[0];
+        // the record an admin marked Featured (saved in the database), otherwise the first one
+        const featured = mappedRecords.find(r => r.featured) || mappedRecords[0];
         if (featured) setFeaturedChallenge(featured);
       } catch (error) {
         console.error("Failed to fetch challenges:", error);

@@ -65,10 +65,7 @@ export default function StackingSteps() {
   return (
     <article>
       {/* ── Intro sticky card ── */}
-      <section style={{
-        height: '100vh',
-        position: 'sticky',
-        top: 0,
+      <section className="ss-intro" style={{
         background: `linear-gradient(rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.2)), url('/images/sketch-banner.webp') no-repeat center center / cover`,
         display: 'grid',
         placeContent: 'center',
@@ -114,13 +111,10 @@ export default function StackingSteps() {
       {steps.map((s, i) => (
         <section
           key={s.tag}
+          className="ss-step"
           style={{
-            height: '100vh',
-            position: 'sticky',
-            top: 0,
             background: '#0a0a0a',
             color: 'white',
-            overflow: 'hidden',
             zIndex: i + 1,
             borderTop: i !== 0 ? '1px solid rgba(255,255,255,0.1)' : 'none',
           }}
@@ -135,24 +129,24 @@ export default function StackingSteps() {
           }} />
 
 
-          <div style={{ height: '100%', display: 'grid', gridTemplateColumns: '1.2fr 1fr', padding: '80px 60px 180px', position: 'relative', zIndex: 1 }}>
+          <div className="ss-grid" style={{ position: 'relative', zIndex: 1 }}>
             
             {/* Left Content */}
-            <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', paddingRight: 60 }}>
+            <div className="ss-left" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
                 <span style={{ color: '#FF6A00', fontWeight: 800, fontSize: 13, textTransform: 'uppercase', letterSpacing: '0.1em' }}>{s.tag}</span>
                 <div style={{ width: 40, height: 1, background: '#FF6A00', opacity: 0.5 }} />
               </div>
-              <h2 style={{ fontSize: 'clamp(40px, 5vw, 82px)', fontWeight: 900, lineHeight: 0.95, letterSpacing: '-0.04em', marginBottom: 32 }}>
+              <h2 style={{ fontSize: 'clamp(36px, 4.6vw, 76px)', fontWeight: 900, lineHeight: 0.95, letterSpacing: '-0.04em', marginBottom: 24 }}>
                 {s.title.light}<br />
                 <span style={{ color: '#FF6A00' }}>{s.title.orange}</span>
               </h2>
-              <p style={{ fontSize: 18, color: '#aaa', lineHeight: 1.6, maxWidth: 440, marginBottom: 48 }}>
+              <p style={{ fontSize: 17, color: '#aaa', lineHeight: 1.6, maxWidth: 440, marginBottom: 32 }}>
                 {s.desc}
               </p>
 
               {/* Feature List */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '32px 48px', maxWidth: 600 }}>
+              <div className="ss-features" style={{ maxWidth: 600 }}>
                 {s.features.map((f, idx) => (
                   <div key={idx} style={{ display: 'flex', gap: 16 }}>
                     <div style={{ color: '#FF6A00', flexShrink: 0, marginTop: 4 }}>
@@ -168,7 +162,7 @@ export default function StackingSteps() {
             </div>
 
             {/* Right Content: Hero Image & Big Number */}
-            <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div className="ss-right" style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               {/* Giant BG Number */}
               <div style={{ 
                 position: 'absolute', 
@@ -210,18 +204,11 @@ export default function StackingSteps() {
           </div>
 
           {/* Bottom Navigation Bar */}
-          <div style={{ 
-            position: 'absolute', 
-            bottom: 24, 
-            left: 60, 
-            right: 60, 
+          {/* the bar sits under the content (it used to be pinned on top of it and covered the last features) */}
+          <div className="ss-bar" style={{
             background: 'rgba(255,255,255,0.02)',
             border: '1px solid rgba(255,255,255,0.05)',
             borderRadius: '20px',
-            padding: '16px 32px',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
             backdropFilter: 'blur(10px)',
             zIndex: 10
           }}>
@@ -235,7 +222,7 @@ export default function StackingSteps() {
               </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 48 }}>
+            <div className="ss-bar-right">
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <Clock style={{ color: '#FF6A00', width: 40, height: 40, opacity: 0.8 }} />
                 <div>
@@ -297,6 +284,26 @@ const styles = `
     0%, 100% { transform: translateY(0); }
     50% { transform: translateY(6px); }
   }
+  /* Big screens with room: each step stacks over the last, the bar under its content */
+  .ss-intro { height: 100vh; position: sticky; top: 0; }
+  .ss-step { height: 100vh; position: sticky; top: 0; overflow: hidden; display: flex; flex-direction: column; }
+  .ss-grid { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 1.2fr 1fr; padding: 96px 60px 20px; }
+  .ss-left { padding-right: 60px; }
+  .ss-features { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 40px; }
+  .ss-bar { position: relative; margin: 0 60px 24px; padding: 16px 32px; display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-shrink: 0; }
+  .ss-bar-right { display: flex; align-items: center; gap: 48px; }
+  /* Phones, tablets and short screens (or a zoomed-in browser): steps follow one another, nothing is covered */
+  @media (max-width: 1024px), (max-height: 819px) {
+    .ss-intro { height: auto; min-height: 70vh; position: relative; padding: 110px 0 60px; }
+    .ss-step { height: auto; position: relative; overflow: visible; }
+    .ss-grid { grid-template-columns: 1fr; padding: 72px 6% 24px; }
+    .ss-left { padding-right: 0; }
+    .ss-right { display: none !important; }
+    .ss-bar { margin: 0 6% 32px; padding: 16px 20px; flex-wrap: wrap; }
+    .ss-bar-right { flex-wrap: wrap; gap: 16px 28px; }
+  }
+  @media (max-width: 1024px) and (min-width: 641px) { .ss-right { display: none !important; } }
+  @media (max-width: 640px) { .ss-features { grid-template-columns: 1fr; gap: 18px; } }
 `;
 
 if (typeof document !== 'undefined') {

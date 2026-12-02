@@ -340,32 +340,8 @@ const Home = () => {
             })));
           }
 
-          // Featured + Top Ranked records
-          let locallyFeaturedIds = [];
-          try {
-            for (let i = 0; i < localStorage.length; i++) {
-              const key = localStorage.key(i);
-              if (key && key.startsWith('rogue_stat_')) {
-                const stat = JSON.parse(localStorage.getItem(key));
-                if (stat && stat.isFeatured) {
-                  locallyFeaturedIds.push(key.replace('rogue_stat_', ''));
-                }
-              }
-            }
-          } catch (e) {}
-
+          // Featured + Top Ranked records (featured = the records an admin marked Featured, saved in the database)
           let finalFeaturedRecords = [];
-
-          if (locallyFeaturedIds.length > 0) {
-            try {
-              const allData = await apiCall('/records/explore/all', 'GET');
-              if (allData && allData.records) {
-                finalFeaturedRecords = allData.records.filter(r => locallyFeaturedIds.includes(r.id));
-              }
-            } catch (e) {
-              console.error("Failed to fetch all records for featured filtering", e);
-            }
-          }
 
           if (finalFeaturedRecords.length === 0) {
             const featuredRecs = sections.featured || [];
@@ -447,7 +423,7 @@ const Home = () => {
   }, []);
 
   // Big video: the admin's choice, or the featured event
-  const KIND_LABEL = { advertisement: "ADVERTISEMENT", commercial: "COMMERCIAL", advertiser: "SPONSORED", live: "LIVE NOW" };
+  const KIND_LABEL = { past_event: "PAST EVENT", presentation: "PRESENTATION", featured: "FEATURED", advertisement: "ADVERTISEMENT", commercial: "COMMERCIAL", advertiser: "SPONSORED", live: "LIVE NOW" };
   const heroIsVideo = heroSetting?.mode === "video" && heroSetting?.videoUrl;
   const heroEvent = heroSetting?.mode === "event" && heroSetting?.eventId ? (allEvents.find((e) => e.id === heroSetting.eventId) || null) : featuredStream;
   const heroLink = heroIsVideo ? heroSetting.videoUrl : (heroEvent?.videoUrl || "");
@@ -466,7 +442,7 @@ const Home = () => {
   const heroEventId = !heroIsVideo && heroEvent && isRealEventId(heroEvent.id) && heroEvent.isPaid ? heroEvent.id : null;
   // Videos and streams are for members: visitors see the picture and are asked to sign up or sign in.
   // Sponsor ads and commercials (Admin → Homepage Control) still play for everyone.
-  const heroIsAd = heroIsVideo && heroSetting.kind !== "live";
+  const heroIsAd = heroIsVideo && ["advertisement", "commercial", "advertiser"].includes(heroSetting.kind);
   const heroGated = !user && !heroIsAd && !!(heroFile || heroEmbed) && !heroLive;
   useEffect(() => {
     if (!heroEventId || !user?.token) { setHeroHasPass(false); return undefined; }
@@ -748,11 +724,23 @@ const Home = () => {
                     Challenge a Record
                   </span>
                 </Link>
+                {/* Recruitment & Email Registration (free, no membership) */}
+                <Link to="/join" style={{ textDecoration: "none" }}>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 8, background: "#111", color: "white", border: "1px solid #111", borderRadius: 100, padding: "10px 20px", fontSize: 14, fontWeight: 800 }}>
+                    Join the Ampex Community
+                  </span>
+                </Link>
               </div>
             </div>
 
             {/* Middle: Video Frame — admin's choice (Admin → Homepage Control → Big video) */}
-            <article ref={videoContainerRef} style={{ width: "100%", height: "550px", marginBottom: "32px", position: "relative", borderRadius: "20px", overflow: "hidden", boxShadow: "0 32px 80px rgba(0,0,0,0.5)", background: "#000" }}>
+            <article ref={videoContainerRef} className="home-hero-player" style={{ width: "100%", marginBottom: "32px", position: "relative", borderRadius: "20px", overflow: "hidden", boxShadow: "0 32px 80px rgba(0,0,0,0.5)", background: "#000" }}>
+              {user?.isAdmin && (
+                <Link to="/admin?tab=homepageControl" title="Only admins see this button"
+                  style={{ position: "absolute", left: "50%", top: 16, transform: "translateX(-50%)", zIndex: 12, background: "rgba(0,0,0,0.75)", color: "white", border: "1px solid rgba(255,106,0,0.7)", borderRadius: 100, padding: "8px 14px", fontSize: 12, fontWeight: 900, textDecoration: "none", whiteSpace: "nowrap" }}>
+                  ✎ Change this video
+                </Link>
+              )}
               {/* "Video Sponsor Overlay" (Admin → Sponsors & Ads): top right of the big player */}
               <SponsorBanner variant="overlay" placements={["video_overlay"]} style={{ top: 16, bottom: "auto", right: 16 }} />
               {heroFile && !heroGated && (
@@ -867,7 +855,7 @@ const Home = () => {
           </main>
 
           {/* ── RIGHT SIDEBAR (Live Videos) ── */}
-          <aside className="hero-v3-sidebar-right" style={{ display: "flex", flexDirection: "column", minHeight: "600px", marginTop: "80px" }}>
+          <aside className="hero-v3-sidebar-right" style={{ display: "flex", flexDirection: "column", minHeight: "470px", marginTop: "80px" }}>
             <div style={{ textAlign: "right", marginBottom: "8px", flexShrink: 0 }}>
               <Link to="/streams" style={{ textDecoration: "none" }}>
                 <span style={{ color: "#FF6A00", fontSize: "14px", fontWeight: "700", cursor: "pointer" }}>View All Streams &gt;</span>

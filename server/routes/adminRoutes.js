@@ -231,6 +231,20 @@ router.put('/homepage-hero', require('../controllers/heroController').saveHero);
 router.put('/company-profile', require('../controllers/companyController').saveCompany);
 router.put('/auth-page', require('../controllers/siteSettingsController').saveAuthPage);
 router.get('/ad-pricing', require('../controllers/siteSettingsController').getAdPricingAdmin);
+// Sponsorship & Advertising setup and orders; Promotions & Recruitment list
+{
+  const sp = require('../controllers/sponsorshipController');
+  router.get('/sponsorship/config', sp.getConfigAdmin);
+  router.put('/sponsorship/config', sp.saveConfig);
+  router.get('/sponsorship/applications', sp.listApplications);
+  router.put('/sponsorship/applications/:id/approve', sp.approve);
+  router.put('/sponsorship/applications/:id/reject', sp.reject);
+  const rc = require('../controllers/recruitmentController');
+  router.get('/recruitment', rc.list);
+  router.get('/recruitment/export', rc.exportCsv);
+  router.post('/recruitment/:id/resend', rc.resend);
+  router.delete('/recruitment/:id', rc.remove);
+}
 router.put('/ad-pricing', require('../controllers/siteSettingsController').saveAdPricing);
 // Try These Records
 {

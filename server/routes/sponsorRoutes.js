@@ -5,9 +5,9 @@ const { protect, admin } = require('../middleware/authMiddleware');
 
 const isUUID = (v) => /^[0-9a-f-]{36}$/i.test(String(v || ''));
 const BASE_COLUMNS = 'id, company_name, logo_url, banner_url, link_url, placement, package_type, description, end_date, image_fit, image_position, video_url, content_type';
-const PUBLIC_COLUMNS = `${BASE_COLUMNS}, ad_seconds`;
+const PUBLIC_COLUMNS = `${BASE_COLUMNS}, ad_seconds, daily_rotations, display_seconds`;
 // Until the Nov 25 database update adds sponsors.ad_seconds, read without it instead of failing
-const missingColumn = (error) => error && (error.code === '42703' || /ad_seconds|price_period|column .* does not exist/i.test(error.message || ''));
+const missingColumn = (error) => error && (error.code === '42703' || /ad_seconds|price_period|daily_rotations|display_seconds|column .* does not exist/i.test(error.message || ''));
 
 // @desc    Active sponsors for one or more placements (comma separated)
 // @route   GET /api/sponsors?placement=homepage_top_banner,homepage

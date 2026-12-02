@@ -232,6 +232,7 @@ const Verify = () => {
     noIllegalActivity: false,
     authenticEvidence: false,
     followedRules: false,
+    challengeRulesAck: false, // Try These Records: read this challenge's rules, video requirements and safety notes
 
     // Section 8
     declarationSigned: false,
@@ -282,18 +283,40 @@ const Verify = () => {
   const videoInputRef = useRef(null);
   const imageInputRef = useRef(null);
 
+  // Pick a video: too big or the wrong type is refused right away (with the reason), and the box can be cleared
+  // with "Remove video" to start over (Curtis, Dec 3: there was no way to delete it without refreshing)
   const handleVideoUpload = (e) => {
     const file = e.target.files[0];
-    if (file) {
-      setUploadedFiles(prev => ({ ...prev, video: file }));
+    e.target.value = ""; // picking the same file again still works
+    if (!file) return;
+    if (!["video/mp4", "video/webm", "video/quicktime"].includes(file.type)) {
+      setValidationError("Please choose an MP4, MOV or WEBM video, or paste a YouTube / Vimeo link instead.");
+      return;
     }
+    if (file.size > MAX_VIDEO_BYTES) {
+      setValidationError(`"${file.name}" is ${(file.size / 1048576).toFixed(0)} MB. Videos can be up to ${MAX_VIDEO_BYTES / 1048576} MB: upload a shorter clip, or paste an unlisted YouTube / Vimeo / Google Drive link in "Video link URL".`);
+      return;
+    }
+    setValidationError("");
+    setUploadedFiles(prev => ({ ...prev, video: file }));
+  };
+  const removeVideo = (e) => {
+    e?.stopPropagation();
+    setUploadedFiles(prev => ({ ...prev, video: null }));
+    setValidationError("");
   };
 
   const handleImageUpload = (e) => {
-    const files = Array.from(e.target.files);
+    const files = Array.from(e.target.files).filter((f) => f.size <= 10 * 1048576);
+    if (files.length < e.target.files.length) setValidationError("Photos can be up to 10 MB each; larger ones were left out.");
+    e.target.value = "";
     if (files.length > 0) {
       setUploadedFiles(prev => ({ ...prev, images: [...prev.images, ...files] }));
     }
+  };
+  const removeImages = (e) => {
+    e?.stopPropagation();
+    setUploadedFiles(prev => ({ ...prev, images: [] }));
   };
 
   const handleSubmit = async () => {
@@ -715,7 +738,16 @@ const Verify = () => {
                         <div style={{ background: "rgba(255,106,0,0.08)", border: "1px solid rgba(255,106,0,0.35)", borderRadius: "16px", padding: "14px 18px", margin: "0 0 24px", lineHeight: 1.6 }}>
                           <div style={{ fontSize: "11px", fontWeight: 900, color: "#FF6A00", letterSpacing: "0.1em" }}>ATTEMPTING AN OPEN RECORD · {openRecord.code}</div>
                           <div style={{ fontSize: "18px", fontWeight: 950, textTransform: "uppercase" }}>{openRecord.title}</div>
-                          <div style={{ fontSize: "13px", color: "rgba(255,255,255,0.7)" }}>{[openRecord.category, openRecord.subcategory].filter(Boolean).join(" · ")} · measured by {openRecord.measurement}{openRecord.measurementUnit ? ` (${openRecord.measurementUnit})` : ""}. <Link to={`/try-these-records/${openRecord.id}`} style={{ color: "#FF6A00", fontWeight: 800 }}>Read the rules and evidence requirements</Link></div>
+                          <div style={{ fontSize: "13px", color: "rgba(255,255,255,0.7)" }}>{[openRecord.category, openRecord.subcategory].filter(Boolean).join(" · ")} · measured by {openRecord.measurement}{openRecord.measurementUnit ? ` (${openRecord.measurementUnit})` : ""}. <Link to={`/try-these-records/${openRecord.id}`} style={{ color: "#FF6A00", fontWeight: 800 }}>Open the challenge page</Link></div>
+                          <div style={{ fontSize: "12px", color: "#FFB27A", fontWeight: 800 }}>You are attempting to set the FIRST official AMPEX World Record for this challenge.</div>
+                          {(openRecord.rules || openRecord.evidence || openRecord.safety) && (
+                            <details style={{ background: "rgba(0,0,0,0.25)", borderRadius: "12px", padding: "10px 14px" }}>
+                              <summary style={{ cursor: "pointer", fontWeight: 900, fontSize: "13px" }}>Rules, video requirements and safety for this challenge</summary>
+                              {openRecord.rules && <div style={{ marginTop: "10px", fontSize: "13px", lineHeight: 1.7, whiteSpace: "pre-line", color: "rgba(255,255,255,0.85)" }}><strong style={{ color: "#FF6A00" }}>Rules</strong><br />{openRecord.rules}</div>}
+                              {openRecord.evidence && <div style={{ marginTop: "10px", fontSize: "13px", lineHeight: 1.7, whiteSpace: "pre-line", color: "rgba(255,255,255,0.85)" }}><strong style={{ color: "#FF6A00" }}>Video requirements</strong><br />{openRecord.evidence}</div>}
+                              {openRecord.safety && <div style={{ marginTop: "10px", fontSize: "13px", lineHeight: 1.7, whiteSpace: "pre-line", color: "rgba(255,255,255,0.85)" }}><strong style={{ color: "#ef4444" }}>Safety</strong><br />{openRecord.safety}</div>}
+                            </details>
+                          )}
                         </div>
                       )}
 
@@ -1795,9 +1827,17 @@ const Verify = () => {
                             <p style={{ fontSize: "14px", color: "rgba(255,255,255,0.6)", lineHeight: "1.6", maxWidth: "450px", marginBottom: "32px" }}>
                               {uploadedFiles.video ? `File: ${uploadedFiles.video.name}` : "Continuous footage starting from 1 minute prior to the attempt. Must include equipment verification."}
                             </p>
-                            <button style={{ background: "white", color: "black", border: "none", borderRadius: "100px", padding: "18px 40px", fontSize: "14px", fontWeight: "900", textTransform: "uppercase", cursor: "pointer", display: "flex", alignItems: "center", gap: "10px", transition: "all 0.3s" }}>
-                              {uploadedFiles.video ? "CHANGE FILE" : "BROWSE FILES"} <ArrowRight size={18} />
-                            </button>
+                            <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", justifyContent: "center" }}>
+                              <button type="button" style={{ background: "white", color: "black", border: "none", borderRadius: "100px", padding: "18px 40px", fontSize: "14px", fontWeight: "900", textTransform: "uppercase", cursor: "pointer", display: "flex", alignItems: "center", gap: "10px", transition: "all 0.3s" }}>
+                                {uploadedFiles.video ? "CHANGE FILE" : "BROWSE FILES"} <ArrowRight size={18} />
+                              </button>
+                              {uploadedFiles.video && (
+                                <button type="button" onClick={removeVideo} aria-label="Remove video" style={{ background: "rgba(239,68,68,0.15)", color: "#ff8a8a", border: "1px solid rgba(239,68,68,0.5)", borderRadius: "100px", padding: "18px 28px", fontSize: "14px", fontWeight: "900", textTransform: "uppercase", cursor: "pointer" }}>
+                                  REMOVE VIDEO
+                                </button>
+                              )}
+                            </div>
+                            <p style={{ fontSize: "11px", color: "rgba(255,255,255,0.5)", marginTop: "16px" }}>MP4, MOV or WEBM · up to {MAX_VIDEO_BYTES / 1048576} MB · bigger videos: paste a link instead</p>
                           </div>
                         </div>
 
@@ -1816,7 +1856,7 @@ const Verify = () => {
                               style={{ width: "100%", background: "rgba(0,0,0,0.2)", border: "1px solid rgba(255,255,255,0.05)", borderRadius: "12px", padding: "16px 20px", color: "white", outline: "none", fontSize: "13px" }}
                             />
                             <p style={{ fontSize: "11px", color: "white", marginTop: "12px" }}>
-                              If your raw footage is over 50MB, please provide an unlisted YouTube or Vimeo link.
+                              If your raw footage is over {MAX_VIDEO_BYTES / 1048576} MB, paste an unlisted YouTube, Vimeo or Google Drive link here instead.
                             </p>
                           </div>
 
@@ -1835,14 +1875,15 @@ const Verify = () => {
                             />
                             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "20px" }}>
                               <Camera size={24} color="#FF6A00" />
-                              <span style={{ fontSize: "10px", fontWeight: "900", color: "white" }}>MAX 250MB</span>
+                              <span style={{ fontSize: "10px", fontWeight: "900", color: "white" }}>UP TO 10 MB EACH</span>
                             </div>
                             <h3 style={{ fontSize: "20px", fontWeight: "900", textTransform: "uppercase", marginBottom: "10px" }}>PHOTO EVIDENCE</h3>
                             <p style={{ fontSize: "13px", color: "white", lineHeight: "1.5", marginBottom: "20px" }}>
                               {uploadedFiles.images.length > 0 ? `${uploadedFiles.images.length} files selected` : "High-resolution stills of equipment and finish line."}
                             </p>
-                            <div style={{ paddingTop: "20px", borderTop: "1px solid rgba(255,255,255,0.05)", fontSize: "11px", fontWeight: "900", color: "#FF6A00", letterSpacing: "0.1em" }}>
-                              {uploadedFiles.images.length > 0 ? "ADD MORE IMAGES" : "DROP IMAGES HERE"}
+                            <div style={{ paddingTop: "20px", borderTop: "1px solid rgba(255,255,255,0.05)", fontSize: "11px", fontWeight: "900", color: "#FF6A00", letterSpacing: "0.1em", display: "flex", justifyContent: "space-between", gap: "10px" }}>
+                              <span>{uploadedFiles.images.length > 0 ? "ADD MORE IMAGES" : "DROP IMAGES HERE"}</span>
+                              {uploadedFiles.images.length > 0 && <button type="button" onClick={removeImages} style={{ background: "none", border: "none", color: "#ff8a8a", fontSize: "11px", fontWeight: 900, cursor: "pointer", letterSpacing: "0.1em" }}>REMOVE PHOTOS</button>}
                             </div>
                           </div>
                         </div>
@@ -2277,7 +2318,8 @@ const Verify = () => {
                             { id: "safetyConfirmed", label: "I confirm that all safety protocols were followed during this attempt." },
                             { id: "noIllegalActivity", label: "I certify that no performance-enhancing drugs or illegal equipment were used." },
                             { id: "authenticEvidence", label: "I verify that the uploaded media is raw, uncut, and unedited." },
-                            { id: "followedRules", label: "I have read and adhered to the specific category rules for this record." }
+                            { id: "followedRules", label: "I have read and adhered to the specific category rules for this record." },
+                            ...(openRecord ? [{ id: "challengeRulesAck", label: `I have read and followed the rules, video requirements, warnings and safety requirements for ${openRecord.code}: ${openRecord.title}.` }] : []),
                           ].map((item) => (
                             <label key={item.id} style={{ display: "flex", alignItems: "center", gap: "16px", cursor: "pointer", background: formData[item.id] ? "rgba(74, 222, 128, 0.05)" : "rgba(0,0,0,0.2)", padding: "16px 24px", borderRadius: "12px", border: formData[item.id] ? "1px solid #4ADE80" : "1px solid rgba(255,255,255,0.05)", transition: "all 0.3s" }}>
                               <input
@@ -2319,23 +2361,23 @@ const Verify = () => {
                         <div style={{ textAlign: "center" }}>
                           <button
                             onClick={nextStep}
-                            disabled={loading || !formData.safetyConfirmed || !formData.noIllegalActivity || !formData.authenticEvidence || !formData.followedRules || !formData.declarationSigned || !formData.declarationDate}
+                            disabled={loading || !formData.safetyConfirmed || !formData.noIllegalActivity || !formData.authenticEvidence || !formData.followedRules || !formData.declarationSigned || !formData.declarationDate || (openRecord && !formData.challengeRulesAck)}
                             style={{
-                              background: (loading || !formData.safetyConfirmed || !formData.noIllegalActivity || !formData.authenticEvidence || !formData.followedRules || !formData.declarationSigned || !formData.declarationDate) ? "rgba(255,255,255,0.1)" : "#FF6A00",
-                              color: (loading || !formData.safetyConfirmed || !formData.noIllegalActivity || !formData.authenticEvidence || !formData.followedRules || !formData.declarationSigned || !formData.declarationDate) ? "rgba(255,255,255,0.4)" : "white",
+                              background: (loading || !formData.safetyConfirmed || !formData.noIllegalActivity || !formData.authenticEvidence || !formData.followedRules || !formData.declarationSigned || !formData.declarationDate || (openRecord && !formData.challengeRulesAck)) ? "rgba(255,255,255,0.1)" : "#FF6A00",
+                              color: (loading || !formData.safetyConfirmed || !formData.noIllegalActivity || !formData.authenticEvidence || !formData.followedRules || !formData.declarationSigned || !formData.declarationDate || (openRecord && !formData.challengeRulesAck)) ? "rgba(255,255,255,0.4)" : "white",
                               border: "none",
                               borderRadius: "100px",
                               padding: "24px 64px",
                               fontSize: "18px",
                               fontWeight: "950",
                               textTransform: "uppercase",
-                              cursor: (loading || !formData.safetyConfirmed || !formData.noIllegalActivity || !formData.authenticEvidence || !formData.followedRules || !formData.declarationSigned || !formData.declarationDate) ? "not-allowed" : "pointer",
+                              cursor: (loading || !formData.safetyConfirmed || !formData.noIllegalActivity || !formData.authenticEvidence || !formData.followedRules || !formData.declarationSigned || !formData.declarationDate || (openRecord && !formData.challengeRulesAck)) ? "not-allowed" : "pointer",
                               display: "flex",
                               alignItems: "center",
                               justifyContent: "center",
                               gap: "16px",
                               margin: "0 auto 24px",
-                              boxShadow: (loading || !formData.safetyConfirmed || !formData.noIllegalActivity || !formData.authenticEvidence || !formData.followedRules || !formData.declarationSigned || !formData.declarationDate) ? "none" : "0 20px 40px rgba(255,106,0,0.3)",
+                              boxShadow: (loading || !formData.safetyConfirmed || !formData.noIllegalActivity || !formData.authenticEvidence || !formData.followedRules || !formData.declarationSigned || !formData.declarationDate || (openRecord && !formData.challengeRulesAck)) ? "none" : "0 20px 40px rgba(255,106,0,0.3)",
                               transition: "all 0.3s"
                             }}
                             onMouseEnter={e => { if(!e.currentTarget.disabled) e.currentTarget.style.transform = "scale(1.02)" }}

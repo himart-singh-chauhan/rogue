@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import { API_URL, apiCall, formatProductImage } from "../utils/api";
 import { embedUrlFor } from "./EvidencePreview";
@@ -126,13 +126,13 @@ const positionOf = (s) => (POSITIONS.includes(s?.image_position) ? s.image_posit
 
 /**
  * Extra options:
- *   slim            wide and short (about 1920 × 400), e.g. member profiles
+ *   slim            wide and short (about 1920 × 380); the default on every page (Curtis, Dec 3)
  *   videoMaxHeight  cap for a commercial's height (the homepage top banner stays compact)
  *   variant "sidebar"  a small card for a side column (homepage sidebar)
  */
-const SponsorBanner = ({ placements = [], variant = "banner", style, slim = false, videoMaxHeight }) => {
+const SponsorBanner = ({ placements = [], variant = "banner", style, slim = true, videoMaxHeight }) => {
   const [sponsors, setSponsors] = useState([]);
-  const [index, setIndex] = useState(0);
+  const [pos, setPos] = useState(0); // position in the rotation below
   const [overlayClosed, setOverlayClosed] = useState(false);
   const rootRef = useRef(null);
   const key = placements.join(",");
@@ -150,7 +150,9 @@ const SponsorBanner = ({ placements = [], variant = "banner", style, slim = fals
     const preview = previewId && token
       ? apiCall(`/sponsors/preview/${encodeURIComponent(previewId)}`, "GET", null, token).catch(() => null)
       : Promise.resolve(null);
-    Promise.all([apiCall(`/sponsors?placement=${encodeURIComponent(key)}`, "GET").catch(() => []), preview])
+    const loadList = (attempt = 1) => apiCall(`/sponsors?placement=${encodeURIComponent(key)}`, "GET")
+      .catch(() => (attempt < 4 && !cancelled ? new Promise((r) => setTimeout(r, 1200 * attempt)).then(() => loadList(attempt + 1)) : []));
+    Promise.all([loadList(), preview])
       .then(([data, p]) => {
         if (cancelled) return;
         const live = Array.isArray(data) ? data.filter((s) => s.banner_url || s.logo_url || s.video_url) : [];
@@ -163,19 +165,36 @@ const SponsorBanner = ({ placements = [], variant = "banner", style, slim = fals
   }, [key]);
 
   // Rotate when several sponsors share the spot. A commercial plays to its end before the next sponsor shows.
+  // Rotation by package (Sponsorship & Advertising): a sponsor with more rotations per day is shown more often
+  // (Basic 25/day = 1 turn, Bronze 75 = 3, Silver 150 = 6…), spread out evenly; equal sponsors simply take turns.
+  const order = useMemo(() => {
+    const weights = sponsors.map((s) => Math.max(1, Math.min(16, Math.round((Number(s.daily_rotations) || 25) / 25))));
+    const total = weights.reduce((a, b) => a + b, 0);
+    const current = weights.map(() => 0);
+    const out = [];
+    for (let k = 0; k < Math.min(total, 64); k++) { // smooth weighted round-robin
+      let best = 0;
+      weights.forEach((w, i) => { current[i] += w; if (current[i] > current[best]) best = i; });
+      current[best] -= total;
+      out.push(best);
+    }
+    return out.length ? out : [0];
+  }, [sponsors]);
+  const index = order[pos % order.length] || 0;
+  const next = () => setPos((p) => p + 1);
   const current = sponsors[index];
   const currentMode = current ? modeOf(current) : "banner";
   const currentIsFile = current?.video_url && !embedUrlFor(current.video_url);
-  const next = () => setIndex((i) => (i + 1) % Math.max(1, sponsors.length));
   useEffect(() => {
     if (variant === "compact" || sponsors.length < 2) return undefined;
     const showsVideo = variant === "banner" && currentMode !== "banner";
     if (showsVideo && currentIsFile) return undefined; // an uploaded video moves on when it ends
     // YouTube / Vimeo commercials also move on when they end; this is only a safety net (5 min)
-    const t = setTimeout(next, showsVideo ? 300000 : 6000);
+    // a banner stays up for its rotation length (20 seconds by default)
+    const t = setTimeout(next, showsVideo ? 300000 : Math.max(5, Number(current?.display_seconds) || 20) * 1000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sponsors.length, variant, index, currentMode, currentIsFile]);
+  }, [sponsors.length, variant, pos, currentMode, currentIsFile]);
 
   const isPreview = !!sponsors[0]?._preview;
   useEffect(() => {
@@ -239,7 +258,7 @@ const SponsorBanner = ({ placements = [], variant = "banner", style, slim = fals
             <button type="button" aria-label="Close sponsor video" onClick={() => setOverlayClosed(true)} style={{ background: "none", border: "none", color: "white", cursor: "pointer", fontSize: 16, lineHeight: 1, padding: 0 }}>×</button>
           </div>
           <div style={{ position: "relative", width: "100%", aspectRatio: "16 / 9" }}>
-            <SponsorVideo key={`${s.id}-${index}`} url={s.video_url} title={`${s.company_name} commercial`} loop={sponsors.length < 2} onEnded={sponsors.length > 1 ? next : undefined} />
+            <SponsorVideo key={`${s.id}-${pos}`} url={s.video_url} title={`${s.company_name} commercial`} loop={sponsors.length < 2} onEnded={sponsors.length > 1 ? next : undefined} />
           </div>
         </div>
       );
@@ -277,7 +296,7 @@ const SponsorBanner = ({ placements = [], variant = "banner", style, slim = fals
         </div>
         {sideVideo ? (
           <div style={{ position: "relative", width: "100%", aspectRatio: "16 / 9" }}>
-            <SponsorVideo key={`${s.id}-${index}`} url={sideVideo} title={`${s.company_name} commercial`} loop={sponsors.length < 2} onEnded={sponsors.length > 1 ? next : undefined} />
+            <SponsorVideo key={`${s.id}-${pos}`} url={sideVideo} title={`${s.company_name} commercial`} loop={sponsors.length < 2} onEnded={sponsors.length > 1 ? next : undefined} />
           </div>
         ) : img ? (
           <a {...linkProps(s)} style={{ display: "block", background: "#111" }}>
@@ -311,7 +330,7 @@ const SponsorBanner = ({ placements = [], variant = "banner", style, slim = fals
               </a>
             )}
             <div style={{ position: "relative", flex: bannerSrc ? "1 1 46%" : "1 1 100%", minWidth: "min(100%, 280px)", aspectRatio: "16 / 9", maxHeight: videoMaxHeight || (bannerSrc ? "min(420px, 70vw)" : "min(620px, 56vw)"), ...(videoMaxHeight && !bannerSrc ? { maxWidth: `calc(${videoMaxHeight} * 16 / 9)`, width: "100%", borderRadius: 16, overflow: "hidden", background: "#000", boxShadow: "0 10px 30px rgba(0,0,0,0.15)" } : {}) }}>
-              <SponsorVideo key={`${s.id}-${index}`} url={video} title={`${s.company_name} commercial`} loop={sponsors.length < 2} onEnded={sponsors.length > 1 ? next : undefined} />
+              <SponsorVideo key={`${s.id}-${pos}`} url={video} title={`${s.company_name} commercial`} loop={sponsors.length < 2} onEnded={sponsors.length > 1 ? next : undefined} />
             </div>
           </div>
         </div>
@@ -329,7 +348,7 @@ const SponsorBanner = ({ placements = [], variant = "banner", style, slim = fals
           {bannerSrc || video ? (
             <div style={{ display: "flex", flexWrap: "wrap", alignItems: "stretch" }}>
               {bannerSrc && (
-                <div style={{ position: "relative", flex: video ? "1 1 58%" : "1 1 100%", minWidth: "min(100%, 320px)", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", ...(slim ? { aspectRatio: "1920 / 400", maxHeight: 260 } : {}) }}>
+                <div style={{ position: "relative", flex: video ? "1 1 58%" : "1 1 100%", minWidth: "min(100%, 320px)", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", ...(slim ? { aspectRatio: "1920 / 380", maxHeight: 230 } : {}) }}>
                   {/* "Show the whole banner": the space beside a narrower banner is filled with a blurred copy of it, not black */}
                   {fit === "contain" && (
                     <img src={bannerSrc} alt="" aria-hidden="true" loading="lazy" decoding="async"

@@ -1,10 +1,10 @@
-// One Try These Records challenge: its rules, video requirements and the "Try This Record" submission form.
+// One Try These Records challenge: its rules and video requirements. "Try This Record" opens the same application
+// as Submit a Record (/verify?openRecord=<id>) with this challenge filled in.
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowRight, Share2, ShieldAlert, FileText, Target, Clock, Video, Award, Users } from "lucide-react";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
-import ChallengeSubmitForm from "../components/ChallengeSubmitForm";
 import { apiCall } from "../utils/api";
 import { useAuth } from "../context/AuthContext";
 import { statusChip, SCORING, GeneralRules } from "./TryTheseRecords";
@@ -17,7 +17,6 @@ export default function OpenRecordDetail() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [o, setO] = useState(undefined);
-  const [showForm, setShowForm] = useState(false);
   const [copied, setCopied] = useState(false);
   useEffect(() => { apiCall(`/open-records/${id}`, "GET", null, user?.token).then(setO).catch(() => setO(null)); }, [id, user?.token]);
 
@@ -43,9 +42,10 @@ export default function OpenRecordDetail() {
       navigate(target);
       return;
     }
-    if (!user) { navigate("/login", { state: { from: `/try-these-records/${o.id}`, message: "Please log in or create an account to try this record." } }); return; }
-    setShowForm(true);
-    setTimeout(() => document.getElementById("try-this-record")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+    // the same application as Submit a Record and Challenge a Record, with this challenge filled in
+    const target = `/verify?openRecord=${encodeURIComponent(o.id)}`;
+    if (!user) { navigate("/login", { state: { from: target, message: "Please log in or create an account to try this record." } }); return; }
+    navigate(target);
   };
   const share = async () => {
     const url = window.location.href;
@@ -97,7 +97,6 @@ export default function OpenRecordDetail() {
         {o.evidence && <div style={box}><div style={h}><Video size={14} /> Video requirements</div><div style={{ color: "rgba(255,255,255,0.85)", lineHeight: 1.75, whiteSpace: "pre-line" }}>{o.evidence}</div></div>}
         {o.safety && <div style={{ ...box, borderColor: "rgba(239,68,68,0.35)" }}><div style={{ ...h, color: "#ef4444" }}><ShieldAlert size={14} /> Safety</div><div style={{ color: "rgba(255,255,255,0.85)", lineHeight: 1.75, whiteSpace: "pre-line" }}>{o.safety}</div></div>}
         <GeneralRules />
-        {showForm && user && o.status !== "set" && !closed && <ChallengeSubmitForm challenge={o} />}
         <div style={{ ...box, color: "rgba(255,255,255,0.7)", lineHeight: 1.7, fontSize: 14 }}>
           <strong style={{ color: "white" }}>How the first record holder is decided:</strong> the challenge stays open while attempts are reviewed. The first attempt AMPEX approves sets the official record (it isn't simply who uploads first). After that, members beat it through the normal Records challenge: later attempts must exceed the verified count or hold time, or finish faster. Matching a result leaves the record in place.
         </div>

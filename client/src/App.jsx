@@ -43,6 +43,7 @@ const GuardianApprove = lazy(() => import('./pages/GuardianApprove'))
 const TryTheseRecords = lazy(() => import('./pages/TryTheseRecords'))
 const OpenRecordDetail = lazy(() => import('./pages/OpenRecordDetail'))
 const Advertise = lazy(() => import('./pages/Advertise'))
+const Join = lazy(() => import('./pages/Join'))
 const Appeals = lazy(() => import('./pages/Appeals'))
 const SubmitEvidenceLearnMore = lazy(() => import('./pages/SubmitEvidenceLearnMore'))
 const GlobalRecognitionLearnMore = lazy(() => import('./pages/GlobalRecognitionLearnMore'))
@@ -189,6 +190,7 @@ function App() {
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/guardian-approve" element={<GuardianApprove />} />
             <Route path="/advertise" element={<Advertise />} />
+            <Route path="/join" element={<Join />} />
             <Route path="/try-these-records" element={<TryTheseRecords />} />
             <Route path="/try-these-records/:id" element={<OpenRecordDetail />} />
             <Route path="*" element={<NotFound />} />

@@ -118,6 +118,19 @@ app.get('/api/awards/catalog', require('./controllers/awardController').catalog)
 // Public: the homepage big video (set in Admin → Homepage Control)
 app.get('/api/settings/homepage-hero', require('./controllers/heroController').getHero);
 app.get('/api/settings/company', require('./controllers/companyController').getCompany);
+// Sponsorship & Advertising (paid ads) and the Recruitment & Email Registration list
+{
+  const { protect, optionalAuth } = require('./middleware/authMiddleware');
+  const sp = require('./controllers/sponsorshipController');
+  app.get('/api/sponsorship/config', sp.getConfig);
+  app.post('/api/sponsorship/quote', sp.getQuote);
+  app.post('/api/sponsorship/apply', protect, sp.apply);
+  app.get('/api/sponsorship/mine', protect, sp.mine);
+  const rc = require('./controllers/recruitmentController');
+  app.get('/api/recruitment/options', rc.options);
+  app.post('/api/recruitment', optionalAuth, rc.register);
+  app.post('/api/recruitment/confirm', rc.confirm);
+}
 // Login / Sign Up picture and title, ad prices and the "Advertise with us" form
 {
   const site = require('./controllers/siteSettingsController');

@@ -4,7 +4,7 @@
 // mode 'auto' : the featured event, as before
 const supabase = require('../config/supabase');
 
-const KINDS = ['advertisement', 'commercial', 'advertiser', 'live'];
+const KINDS = ['past_event', 'presentation', 'featured', 'advertisement', 'commercial', 'advertiser', 'live'];
 const clean = (v, max) => String(v ?? '').trim().slice(0, max);
 const url = (v) => { const s = clean(v, 1000); return /^https?:\/\//i.test(s) || s.startsWith('/') ? s : ''; };
 const DEFAULT = { mode: 'auto', kind: 'live', title: '', subtitle: '', videoUrl: '', posterUrl: '', linkUrl: '', linkText: '', eventId: '', side: { mode: 'auto', items: [] } };

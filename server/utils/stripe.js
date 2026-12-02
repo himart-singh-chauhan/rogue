@@ -38,6 +38,7 @@ const hookKinds = () => ({
   membership: require('../controllers/membershipController').paymentHooks,
   submission: require('../controllers/recordController').paymentHooks,
   pack: require('../controllers/submissionPackController').paymentHooks,
+  sponsorship: require('../controllers/sponsorshipController').paymentHooks,
 });
 
 // Where Stripe sends the buyer back: the site they came from (if it is one of ours), else the main site.

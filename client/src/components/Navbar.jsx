@@ -42,7 +42,7 @@ const Navbar = () => {
 
   const adminMenuItems = [
     { label: "Dashboard", icon: <BarChart3 size={16} />, to: "/admin?tab=dashboard" },
-    { label: "Homepage Control", icon: <Home size={16} />, to: "/admin?tab=homepageControl" },
+    { label: "Homepage Video & Control", icon: <Home size={16} />, to: "/admin?tab=homepageControl" },
     { label: "User", icon: <Users size={16} />, to: "/admin?tab=user" },
     { label: "Submissions", icon: <FileText size={16} />, to: "/admin?tab=submissions" },
     { label: "Adjudicators", icon: <Shield size={16} />, to: "/admin?tab=adjudicators" },
@@ -51,6 +51,7 @@ const Navbar = () => {
     { label: "Inquiries (Contact Us)", icon: <Inbox size={16} />, to: "/admin?tab=inquiries" },
     { label: "Communications", icon: <MessageSquare size={16} />, to: "/admin?tab=communications" },
     { label: "Email Members", icon: <Mail size={16} />, to: "/admin?tab=emails" },
+    { label: "Promotions & Recruitment", icon: <Users size={16} />, to: "/admin?tab=recruitment" },
     { label: "Moderation", icon: <ShieldAlert size={16} />, to: "/admin?tab=moderation" },
     { label: "Media Library", icon: <Image size={16} />, to: "/admin?tab=mediaLibrary" },
     { label: "Video Management", icon: <Video size={16} />, to: "/admin?tab=videoManagement" },
@@ -76,6 +77,69 @@ const Navbar = () => {
     { label: "Leaderboards", icon: <BarChart3 size={16} />, to: "/admin?tab=leaderboards" },
   ];
 
+
+  // Which admin page is open (?tab=…), so the Admin menu can show it in orange
+  const currentAdminTab = location.pathname === "/admin" ? (new URLSearchParams(location.search).get("tab") || "dashboard") : null;
+  const isAdminItemActive = (to) => {
+    if (!currentAdminTab) return false;
+    const [, query = ""] = to.split("?");
+    const [q, hash = ""] = query.split("#");
+    return (new URLSearchParams(q).get("tab") || "dashboard") === currentAdminTab && (hash ? `#${hash}` : "") === (location.hash || "");
+  };
+  const adminMenu = (
+                <div data-lenis-prevent="true" style={{
+                  position: "absolute",
+                  top: "100%",
+                  right: "0",
+                  marginTop: "8px",
+                  background: "#161616",
+                  border: "1px solid rgba(255,106,0,0.3)",
+                  borderRadius: "12px",
+                  minWidth: "440px",
+                  zIndex: 1000,
+                  boxShadow: "0 10px 30px rgba(0,0,0,0.5)",
+                  // Long menu: never run off the bottom of the screen, scroll inside instead
+                  maxHeight: "calc(100dvh - 110px)",
+                  maxWidth: "calc(100vw - 32px)",
+                  overflowY: "auto",
+                  overscrollBehavior: "contain",
+                  WebkitOverflowScrolling: "touch",
+                  display: "grid",
+                  gridTemplateColumns: "1fr 1fr",
+                  alignContent: "start",
+                }}>
+                  {adminMenuItems.map((item, idx) => (
+                    <Link
+                      key={idx}
+                      to={item.to}
+                      onClick={() => setAdminDropdownOpen(false)}
+                      style={{ textDecoration: "none" }}
+                    >
+                      <div aria-current={isAdminItemActive(item.to) ? "page" : undefined} style={{
+                        padding: "12px 16px",
+                        color: isAdminItemActive(item.to) ? "white" : "#FF6A00",
+                        fontSize: "13px",
+                        fontWeight: isAdminItemActive(item.to) ? "900" : "600",
+                        boxShadow: isAdminItemActive(item.to) ? "inset 3px 0 0 #FF6A00" : "none",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "10px",
+                        borderBottom: "1px solid rgba(255,255,255,0.05)",
+                        borderRight: idx % 2 === 0 ? "1px solid rgba(255,255,255,0.05)" : "none",
+                        cursor: "pointer",
+                        transition: "background 0.2s",
+                        background: isAdminItemActive(item.to) ? "rgba(255,106,0,0.28)" : "transparent"
+                      }}
+                      onMouseEnter={(e) => e.currentTarget.style.background = "rgba(255,106,0,0.15)"}
+                      onMouseLeave={(e) => e.currentTarget.style.background = isAdminItemActive(item.to) ? "rgba(255,106,0,0.28)" : "transparent"}
+                      >
+                        {item.icon}
+                        {item.label}
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+  );
 
   const isActive = (path) => {
     if (path === "/leaderboard") {
@@ -152,60 +216,7 @@ const Navbar = () => {
                 Admin <ChevronDown size={16} style={{ transform: adminDropdownOpen ? "rotate(180deg)" : "rotate(0deg)", transition: "0.2s" }} />
               </button>
 
-              {/* Admin Dropdown Menu */}
-              {adminDropdownOpen && (
-                <div data-lenis-prevent="true" style={{
-                  position: "absolute",
-                  top: "100%",
-                  right: "0",
-                  marginTop: "8px",
-                  background: "#161616",
-                  border: "1px solid rgba(255,106,0,0.3)",
-                  borderRadius: "12px",
-                  minWidth: "440px",
-                  zIndex: 1000,
-                  boxShadow: "0 10px 30px rgba(0,0,0,0.5)",
-                  // Long menu: never run off the bottom of the screen, scroll inside instead
-                  maxHeight: "calc(100dvh - 110px)",
-                  maxWidth: "calc(100vw - 32px)",
-                  overflowY: "auto",
-                  overscrollBehavior: "contain",
-                  WebkitOverflowScrolling: "touch",
-                  display: "grid",
-                  gridTemplateColumns: "1fr 1fr",
-                  alignContent: "start",
-                }}>
-                  {adminMenuItems.map((item, idx) => (
-                    <Link
-                      key={idx}
-                      to={item.to}
-                      onClick={() => setAdminDropdownOpen(false)}
-                      style={{ textDecoration: "none" }}
-                    >
-                      <div style={{
-                        padding: "12px 16px",
-                        color: "#FF6A00",
-                        fontSize: "13px",
-                        fontWeight: "600",
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "10px",
-                        borderBottom: "1px solid rgba(255,255,255,0.05)",
-                        borderRight: idx % 2 === 0 ? "1px solid rgba(255,255,255,0.05)" : "none",
-                        cursor: "pointer",
-                        transition: "background 0.2s",
-                        background: "transparent"
-                      }}
-                      onMouseEnter={(e) => e.currentTarget.style.background = "rgba(255,106,0,0.1)"}
-                      onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}
-                      >
-                        {item.icon}
-                        {item.label}
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              )}
+              {adminDropdownOpen && adminMenu}
             </div>
           )}
         </div>
@@ -237,8 +248,24 @@ const Navbar = () => {
 
         {/* Buttons - Right aligned */}
         <div className="nav-btns-wrap">
+          {/* 641–1280 px wide (tablets, a big monitor in a smaller window): small Admin · Profile · Logout instead of ☰ */}
           {user ? (
             <>
+              {user.isAdmin && (
+                <div className="nav-compact-only" style={{ position: "relative" }}>
+                  <button type="button" className="nav-compact-btn" aria-expanded={adminDropdownOpen} onClick={() => setAdminDropdownOpen(!adminDropdownOpen)}
+                    style={{ background: isActive("/admin") ? "#FF6A00" : "transparent", color: isActive("/admin") ? "white" : location.pathname === "/" ? "#111" : "white", borderColor: "#FF6A00" }}>
+                    Admin <ChevronDown size={14} style={{ transform: adminDropdownOpen ? "rotate(180deg)" : "none", transition: "0.2s" }} />
+                  </button>
+                  {adminDropdownOpen && adminMenu}
+                </div>
+              )}
+              <Link to="/profile" className="nav-compact-only nav-compact-btn" style={{ background: isActive("/profile") ? "#FF6A00" : "transparent", color: isActive("/profile") ? "white" : location.pathname === "/" ? "#111" : "white" }}>
+                <User size={14} /> Profile
+              </Link>
+              <button type="button" onClick={logout} className="nav-compact-only nav-compact-btn" style={{ background: "transparent", color: location.pathname === "/" ? "#111" : "white" }}>
+                <LogOut size={14} /> Logout
+              </button>
               <Link to="/profile" className="desktop-only" style={{ textDecoration: 'none' }}>
                 <button className="btn-nav-cta" style={{ color: location.pathname === "/" ? "#111" : "white" }}>
                   Profile
@@ -252,6 +279,8 @@ const Navbar = () => {
             </>
           ) : (
             <>
+              <Link to="/login" className="nav-compact-only nav-compact-btn" style={{ background: "#FF6A00", color: "white", borderColor: "#FF6A00" }}>Login</Link>
+              <Link to="/signup" className="nav-compact-only nav-compact-btn" style={{ background: "transparent", color: location.pathname === "/" ? "#111" : "white", borderColor: "#FF6A00" }}>Sign Up</Link>
               <Link to="/login" className="desktop-only">
                 <button className="btn-nav-cta" style={{ color: location.pathname === "/" ? "#111" : "white" }}>
                   Login
@@ -285,7 +314,8 @@ const Navbar = () => {
               to={l.to}
               onClick={() => setMobileOpen(false)}
               className="mobile-nav-link"
-              style={{ color: l.highlight ? "#FF6A00" : location.pathname === "/" ? "#111" : "white", fontWeight: l.highlight ? 900 : undefined }}
+              aria-current={isActive(l.to) ? "page" : undefined}
+              style={{ color: isActive(l.to) || l.highlight ? "#FF6A00" : location.pathname === "/" ? "#111" : "white", fontWeight: isActive(l.to) || l.highlight ? 900 : undefined }}
             >
               {l.label}
             </Link>
@@ -304,7 +334,8 @@ const Navbar = () => {
                     to={item.to}
                     onClick={() => setMobileOpen(false)}
                     className="mobile-nav-link"
-                    style={{ color: location.pathname === "/" ? "#111" : "white", paddingLeft: "32px", fontSize: "13px", display: "flex", alignItems: "center", gap: "8px" }}
+                    aria-current={isAdminItemActive(item.to) ? "page" : undefined}
+                    style={{ color: isAdminItemActive(item.to) ? "#FF6A00" : location.pathname === "/" ? "#111" : "white", fontWeight: isAdminItemActive(item.to) ? 900 : undefined, background: isAdminItemActive(item.to) ? "rgba(255,106,0,0.12)" : "transparent", borderRadius: 8, paddingLeft: "32px", fontSize: "13px", display: "flex", alignItems: "center", gap: "8px" }}
                   >
                     {item.icon}
                     {item.label}

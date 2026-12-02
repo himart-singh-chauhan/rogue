@@ -593,6 +593,10 @@ a:hover svg {
   text-align: center;
 }
 
+/* Homepage big player (Curtis, Dec 3: same width, a little shorter) */
+.home-hero-player { height: 460px; }
+@media (max-width: 1024px) { .home-hero-player { height: min(460px, 56vw); min-height: 220px; } }
+
 /* ── v3 image ── */
 .hero-v3-img-wrap {
   position: relative;
@@ -2475,6 +2479,29 @@ select option:checked, select option:hover, select option:focus {
 @media (max-width: 640px) {
   .navbar-inner { gap: 8px; width: calc(100% - 24px); }
   .nav-strip-item { font-size: 12px; padding: 8px 11px; }
+}
+/* Links centred in the bar when they fit; when they don't, the row still scrolls from the first link */
+.nav-strip > .nav-strip-item:first-child { margin-left: auto; }
+.nav-strip > .nav-strip-item:last-child { margin-right: auto; }
+/* Account buttons for 641–1280 px (Curtis, Dec 3): Admin · Profile · Logout (Login · Sign Up), no ☰ */
+.nav-compact-only { display: none !important; }
+.nav-compact-btn { display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid rgba(255,255,255,0.25); border-radius: 100px; padding: 8px 12px; font-size: 12px; font-weight: 800; text-decoration: none; cursor: pointer; white-space: nowrap; line-height: 1; font-family: inherit; }
+@media (min-width: 641px) and (max-width: 1280px) {
+  .nav-compact-only { display: inline-flex !important; }
+  .navbar .hamburger-btn { display: none !important; }
+  .nav-btns-wrap { gap: 6px; }
+}
+@media (min-width: 641px) and (max-width: 900px) {
+  .nav-compact-btn { padding: 7px 9px; font-size: 11px; }
+  .nav-compact-btn svg { display: none; }
+}
+/* 641–1280 px: room after the logo (links don't hug it), a little tighter so all links and the buttons fit */
+@media (min-width: 641px) and (max-width: 1280px) {
+  .nav-strip { padding-left: 20px; }
+  .nav-strip-item { padding: 8px 10px; font-size: 12.5px; }
+  .nav-compact-btn { padding: 7px 10px; }
+  .nav-compact-btn svg { display: none; }
+  .navbar-inner { width: 94%; }
 }
 
 /* ── Homepage on tablets and phones: headline + "Submit a Record" first (no scrolling to find them),

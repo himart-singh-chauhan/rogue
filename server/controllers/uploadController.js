@@ -26,6 +26,8 @@ const KINDS = {
   'admin-image': { folder: 'images', types: IMAGE_TYPES, max: 10 * MB, adminOnly: true },
   // Media Library: images, videos and PDF documents
   'admin-media': { folder: 'media', types: [...IMAGE_TYPES, ...VIDEO_TYPES, ...DOC_TYPES], max: MAX_VIDEO, adminOnly: true },
+  // Sponsorship & Advertising page: the sponsor's banners, logos, pictures and video commercials
+  'sponsor-media': { folder: 'sponsor-media', types: [...IMAGE_TYPES, ...VIDEO_TYPES], max: MAX_VIDEO },
 };
 
 const EXT_BY_TYPE = {

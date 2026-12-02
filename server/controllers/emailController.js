@@ -12,12 +12,18 @@ const MAX_RECIPIENTS = 5000;
 const clean = (v, max) => String(v ?? '').trim().slice(0, max);
 
 // ---------- who gets it ----------
-const AUDIENCE_TYPES = ['member', 'selected', 'group', 'all', 'outside'];
+const AUDIENCE_TYPES = ['member', 'selected', 'group', 'all', 'outside', 'recruitment'];
 const EMAIL_RE = /^[^\s@,;<>()"]+@[^\s@,;<>()"]+\.[a-z]{2,}$/i;
 const MAX_OUTSIDE = 500;
 const labelFor = (a, count) => {
   if (a.type === 'member') return '1 member';
   if (a.type === 'outside') return `${count} outside email${count === 1 ? '' : 's'}`;
+  if (a.type === 'recruitment') {
+    const parts = [];
+    if (a.categories?.length) parts.push(a.categories.join(', '));
+    if (a.country) parts.push(a.country);
+    return `Recruitment list: ${count} contact${count === 1 ? '' : 's'}${parts.length ? ` (${parts.join(' · ')})` : ''}`;
+  }
   if (a.type === 'selected') return `${count} selected members`;
   if (a.type === 'all') return 'All members';
   const parts = [];
@@ -42,6 +48,13 @@ const normaliseAudience = (raw = {}) => {
     a.emails = [...new Set(raw2.split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter((x) => EMAIL_RE.test(x)))].slice(0, MAX_OUTSIDE);
     if (!a.emails.length) return null;
   }
+  if (type === 'recruitment') {
+    // Promotions & Recruitment: confirmed sign-ups who agreed to marketing email, up to 500 per send.
+    // Those emailed longest ago go first, so sending again works through the whole list.
+    a.categories = (Array.isArray(raw.categories) ? raw.categories : raw.category ? [raw.category] : []).map((x) => clean(x, 80)).filter(Boolean).slice(0, 20);
+    a.country = clean(raw.country, 80) || undefined;
+    a.limit = Math.max(1, Math.min(MAX_OUTSIDE, parseInt(raw.limit, 10) || MAX_OUTSIDE));
+  }
   if (type === 'group') {
     const list = (v) => (Array.isArray(v) ? v : v ? [v] : []).map((x) => clean(x, 60)).filter(Boolean).slice(0, 20);
     a.membership = list(raw.membership);
@@ -53,6 +66,22 @@ const normaliseAudience = (raw = {}) => {
 
 // Members with an email address and an active account; marketing email skips members who opted out
 const resolveRecipients = async (audience, kind) => {
+  if (audience.type === 'recruitment') {
+    let q = supabase.from('recruitment_contacts').select('id, first_name, last_name, email')
+      .eq('consent', true).not('verified_at', 'is', null).is('unsubscribed_at', null)
+      .order('last_emailed_at', { ascending: true, nullsFirst: true }).order('created_at', { ascending: true })
+      .limit(audience.limit || MAX_OUTSIDE);
+    if (audience.categories?.length) q = q.in('category', audience.categories);
+    if (audience.country) q = q.ilike('country', audience.country);
+    const { data: contacts, error } = await q;
+    if (error) throw error;
+    const emails = (contacts || []).map((c) => String(c.email).toLowerCase());
+    const { data: blocked } = emails.length ? await supabase.from('email_suppressions').select('email').in('email', emails) : { data: [] };
+    const stop = new Set((blocked || []).map((r) => r.email));
+    const recipients = (contacts || []).filter((c) => !stop.has(String(c.email).toLowerCase()))
+      .map((c) => ({ id: null, name: `${c.first_name} ${c.last_name}`.trim(), email: String(c.email).toLowerCase(), outside: true, contactId: c.id }));
+    return { recipients, skipped: (contacts || []).length - recipients.length };
+  }
   if (audience.type === 'outside') {
     // people who unsubscribed are never emailed again; a member's own address keeps their promotions setting
     const [{ data: blocked }, { data: members }] = await Promise.all([
@@ -182,6 +211,7 @@ const createAndStart = async (req, body) => {
   const { recipients, skipped } = await resolveRecipients(audience, content.kind);
   if (recipients.length > MAX_RECIPIENTS) return { status: 400, json: { message: `That is more than ${MAX_RECIPIENTS} members. Send to smaller groups.` } };
   if (!recipients.length) {
+    if (audience.type === 'recruitment') return { status: 400, json: { message: 'Nobody on the recruitment list matches (contacts must have confirmed their email, agreed to emails and not unsubscribed).' } };
     return { status: 400, json: { message: skipped ? 'Everyone in this group has opted out of promotional email. Send it as an account email only if it is about their account.' : 'Nobody matches this group (members need an email address and an active account).' } };
   }
 
@@ -202,6 +232,10 @@ const createAndStart = async (req, body) => {
     if (e2) throw e2;
   }
   await supabase.from('audit_logs').insert({ actor_id: req.user.id, action_type: 'email_members', metadata: { campaign: campaign.id, subject: campaign.subject, recipients: recipients.length, kind: campaign.kind } }).then(() => {}, () => {});
+  if (audience.type === 'recruitment') {
+    const ids = recipients.map((r) => r.contactId).filter(Boolean);
+    for (let i = 0; i < ids.length; i += 200) await supabase.from('recruitment_contacts').update({ last_emailed_at: new Date() }).in('id', ids.slice(i, i + 200));
+  }
   return { status: 201, json: progressOf(await sendBatch(req, campaign)) };
 };
 
@@ -290,6 +324,7 @@ const unsubscribe = async (req, res) => {
       return res.status(400).type('html').send(page('This link is not valid', 'The unsubscribe link is incomplete or expired.'));
     }
     await supabase.from('email_suppressions').upsert({ email: outsideEmail, reason: 'unsubscribed' }, { onConflict: 'email' });
+    await supabase.from('recruitment_contacts').update({ unsubscribed_at: new Date() }).ilike('email', outsideEmail).then(() => {}, () => {});
     await supabase.from('users').update({ marketing_opt_out: true, marketing_opt_out_at: new Date().toISOString() }).eq('email', outsideEmail);
     if (req.method === 'POST') return res.json({ ok: true });
     return res.type('html').send(page('You are unsubscribed', 'You will not get emails from Ampex World Records at this address again.'));

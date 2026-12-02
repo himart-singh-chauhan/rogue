@@ -38,10 +38,12 @@ import BodyUnitsFields from "../components/admin/BodyUnitsFields";
 import ProductColorManager from "../components/admin/ProductColorManager";
 import AdminHomepageHero from "../components/admin/AdminHomepageHero";
 import AdminAuthPage from "../components/admin/AdminAuthPage";
-import AdminAdPricing from "../components/admin/AdminAdPricing";
 import SponsorAdFields from "../components/admin/SponsorAdFields";
 import AdminSponsorOrder from "../components/admin/AdminSponsorOrder";
 import AdminInquiries from "../components/admin/AdminInquiries";
+import AdminRecruitment from "../components/admin/AdminRecruitment";
+import AdminSponsorshipOrders from "../components/admin/AdminSponsorshipOrders";
+import AdminSponsorshipSetup from "../components/admin/AdminSponsorshipSetup";
 import CategorySelect from "../components/admin/CategorySelect";
 import { SHOP_CATEGORIES, AUTHORIZATION_CATEGORIES, normalizeShopCategory } from "../utils/shopCategories";
 
@@ -657,23 +659,9 @@ const Admin = () => {
   };
 
   // Unified Data Query Orchestrator
-  const syncRecordsWithLocalFeatures = (data) => {
-    if (!data) return [];
-    let localFeatures = [];
-    try {
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (key && key.startsWith('rogue_stat_')) {
-          const statStr = localStorage.getItem(key);
-          if (statStr) {
-            const stat = JSON.parse(statStr);
-            if (stat.isFeatured) localFeatures.push(key.replace('rogue_stat_', ''));
-          }
-        }
-      }
-    } catch (e) {}
-    return data.map(r => ({ ...r, is_featured: localFeatures.includes(r.id) }));
-  };
+  // Featured is saved on each record in the database (Curtis, Dec 3: it used to be overwritten by what this one
+  // browser remembered, so featured records looked unchecked after a new submission or on another device)
+  const syncRecordsWithLocalFeatures = (data) => (Array.isArray(data) ? data : []);
 
   const fetchData = async () => {
     if (!user || !user.isAdmin) return;
@@ -1658,16 +1646,6 @@ const Admin = () => {
     try {
       await apiCall(`/records/${id}/featured`, "PUT", { isFeatured }, user.token);
       setRecords(prev => prev.map(x => x.id === id ? { ...x, is_featured: isFeatured } : x));
-
-      // Update local storage for landing page sync
-      try {
-        const statStr = localStorage.getItem(`rogue_stat_${id}`);
-        const stat = statStr ? JSON.parse(statStr) : { views: 0, likes: 0, liked: false, isFeatured: false };
-        const newStat = { ...stat, isFeatured };
-        localStorage.setItem(`rogue_stat_${id}`, JSON.stringify(newStat));
-      } catch (e) {
-        console.error("Local storage update failed", e);
-      }
 
       showToast(`Record ${isFeatured ? 'marked as featured' : 'removed from featured'} successfully`, "success");
       // Also refresh homepage data
@@ -5296,6 +5274,9 @@ const Admin = () => {
                 const pb = getVqStatus(b) === "priority" ? -1 : 0;
                 return pa - pb;
               }
+              // Priority review members (Silver, Gold, Diamond, VIP) always come first, then by date
+              const pr = (getVqStatus(a) === "priority" ? 0 : 1) - (getVqStatus(b) === "priority" ? 0 : 1);
+              if (pr) return pr;
               if (vqSortBy === "oldest") return new Date(a.created_at) - new Date(b.created_at);
               return new Date(b.created_at) - new Date(a.created_at); // newest
             });
@@ -6921,7 +6902,9 @@ const Admin = () => {
                   />
                 )}
 
-                <AdminAdPricing />
+                {/* Become a Sponsor page: paid orders to review, then prices / packages / placements / tax */}
+                <AdminSponsorshipOrders />
+                <AdminSponsorshipSetup />
 
                 {/* Status messages */}
                 {sponsorSaveStatus === "success"    && <div style={{ background: "rgba(34,197,94,0.1)", border: "1px solid rgba(34,197,94,0.3)", borderRadius: "8px", padding: "12px 16px", marginBottom: "20px", color: "#22c55e", fontWeight: "700" }}>✅ Sponsor saved successfully.</div>}
@@ -7299,6 +7282,8 @@ const Admin = () => {
           {/* ==================== HOMEPAGE CONTROL ==================== */}
           {/* ==================== INQUIRIES (Contact Us inbox) ==================== */}
           {activeTab === "inquiries" && <AdminInquiries />}
+          {/* ==================== PROMOTIONS & RECRUITMENT ==================== */}
+          {activeTab === "recruitment" && <AdminRecruitment />}
 
           {activeTab === "homepageControl" && (
             <div>

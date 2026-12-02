@@ -46,14 +46,14 @@ export function GeneralRules({ defaultOpen = false }) {
 function ChallengeCard({ o }) {
   const st = statusChip(o);
   return (
-    <Link to={`/try-these-records/${o.id}`} style={{ textDecoration: "none", color: "white", background: "#111", border: "1px solid rgba(255,255,255,0.07)", borderRadius: 20, padding: 20, display: "flex", flexDirection: "column", gap: 10 }}>
+    <Link to={`/try-these-records/${o.id}`} style={{ textDecoration: "none", color: "white", background: "#111", border: "1px solid rgba(255,255,255,0.07)", borderRadius: 18, padding: 16, display: "flex", flexDirection: "column", gap: 9, minWidth: 0 }}>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         {o.sectionNumber && <span style={{ fontSize: 12, fontWeight: 950, color: "rgba(255,255,255,0.45)" }}>{String(o.sectionNumber).padStart(2, "0")}</span>}
         <span style={{ fontSize: 10, fontWeight: 900, color: st.color, border: `1px solid ${st.color}66`, borderRadius: 6, padding: "3px 8px" }}>{st.text.toUpperCase()}</span>
       </div>
-      <div style={{ fontSize: 19, fontWeight: 950, lineHeight: 1.2 }}>{o.title}</div>
-      {o.description && <div style={{ color: "rgba(255,255,255,0.65)", fontSize: 14, lineHeight: 1.5 }}>{o.description}</div>}
-      <div style={{ display: "flex", gap: 14, flexWrap: "wrap", color: "#999", fontSize: 12 }}>
+      <div style={{ fontSize: 16, fontWeight: 950, lineHeight: 1.2 }}>{o.title}</div>
+      {o.description && <div style={{ color: "rgba(255,255,255,0.65)", fontSize: 13, lineHeight: 1.45, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{o.description}</div>}
+      <div style={{ display: "flex", gap: "6px 12px", flexWrap: "wrap", color: "#999", fontSize: 11 }}>
         {o.scoring && <span style={{ display: "inline-flex", gap: 4, alignItems: "center" }}><Target size={12} /> {SCORING[o.scoring]}</span>}
         {o.timeLimit && <span style={{ display: "inline-flex", gap: 4, alignItems: "center" }}><Clock size={12} /> {o.timeLimit}</span>}
         <span style={{ display: "inline-flex", gap: 4, alignItems: "center" }}><Users size={12} /> {o.attempts} {o.attempts === 1 ? "attempt" : "attempts"}</span>
@@ -123,7 +123,15 @@ export default function TryTheseRecords() {
         </div>
       </section>
 
-      <section style={{ maxWidth: 1200, margin: "0 auto", padding: "20px 5% 60px", display: "grid", gap: 36 }}>
+      {/* Five challenges across on computers (Curtis, Dec 3), fewer on smaller screens */}
+      <style>{`
+        .ttr-grid { display: grid; gap: 14px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+        @media (max-width: 1280px) { .ttr-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+        @media (max-width: 1024px) { .ttr-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+        @media (max-width: 760px) { .ttr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (max-width: 480px) { .ttr-grid { grid-template-columns: 1fr; } }
+      `}</style>
+      <section style={{ maxWidth: 1500, margin: "0 auto", padding: "20px 4% 60px", display: "grid", gap: 36 }}>
         {list === null ? <div style={{ color: "#888" }}>Loading…</div> : shown.length === 0 ? (
           <div style={{ background: "#111", borderRadius: 20, padding: 32, color: "rgba(255,255,255,0.7)", textAlign: "center" }}>
             {list.length ? "No challenges match these filters." : "New record challenges are coming soon. Check back shortly!"}
@@ -131,7 +139,7 @@ export default function TryTheseRecords() {
         ) : groups.map((g) => (
           <div key={g.name}>
             <h2 style={{ fontSize: "clamp(22px, 3vw, 30px)", fontWeight: 950, textTransform: "uppercase", margin: "0 0 16px" }}>{g.name} <span style={{ color: "rgba(255,255,255,0.35)", fontSize: 16 }}>({g.items.length})</span></h2>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(290px, 1fr))", gap: 16 }}>
+            <div className="ttr-grid">
               {g.items.map((o) => <ChallengeCard key={o.id} o={o} />)}
             </div>
           </div>

@@ -6,11 +6,11 @@ import ImageUploadField from "./ImageUploadField";
 import VideoUploadField from "./VideoUploadField";
 
 const MODES = [
-  ["video", "A video", "Any video: upload one, paste a YouTube / Vimeo link, or pick one from Video Management."],
-  ["event", "An event's live stream or replay", "Shows an event: live while it streams, its replay afterwards (free events play right on the homepage)."],
+  ["video", "A recorded video (past event, presentation, commercial…)", "Upload a video from your computer, paste a YouTube / Vimeo link, or pick one from Video Management."],
+  ["event", "A live stream or replay (from Live Events)", "Shows an event: live while it streams, its replay afterwards (free events play right on the homepage)."],
   ["auto", "Featured event (automatic)", "The featured event from Live Events, as before."],
 ];
-const KINDS = [["advertisement", "Advertisement"], ["commercial", "Commercial"], ["advertiser", "Advertiser video"], ["live", "Live stream"]];
+const KINDS = [["past_event", "Past event / recorded event"], ["presentation", "Presentation"], ["featured", "Featured video"], ["advertisement", "Advertisement"], ["commercial", "Commercial"], ["advertiser", "Advertiser video"], ["live", "Live stream"]];
 
 export default function AdminHomepageHero() {
   const api = useAdminApi();
@@ -50,7 +50,7 @@ export default function AdminHomepageHero() {
   if (!form) return null;
   return (
     <div style={{ ...ui.card, marginBottom: 28 }}>
-      <h3 style={{ ...ui.h3, marginBottom: 4 }}>Big homepage video</h3>
+      <h3 id="homepage-video" style={{ ...ui.h3, marginBottom: 4 }}>Big homepage video</h3>
       <p style={{ ...ui.muted, margin: "0 0 16px" }}>The large video beside Explore Categories. The three small videos beside it show your live and upcoming streams.</p>
       {notice && <Notice type={notice.type} onClose={() => setNotice(null)}>{notice.text}</Notice>}
       <div style={{ display: "grid", gap: 8, marginBottom: 16 }}>

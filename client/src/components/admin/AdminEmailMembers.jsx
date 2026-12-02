@@ -63,11 +63,20 @@ export default function AdminEmailMembers() {
   const [options, setOptions] = useState(null);
   const [history, setHistory] = useState([]);
   const [form, setForm] = useState(EMPTY);
-  const [audType, setAudType] = useState("member");
+  const [audType, setAudType] = useState(() => {
+    try { return new URLSearchParams(window.location.search).get("audience") === "recruitment" ? "recruitment" : "member"; } catch { return "member"; }
+  });
   const [single, setSingle] = useState(null);
   const [selected, setSelected] = useState([]);
   const [group, setGroup] = useState({ membership: [], role: [], country: "" });
   const [outside, setOutside] = useState(""); // pasted addresses of people who are not members
+  // Promotions & Recruitment list: confirmed sign-ups from /join, up to 500 per send (?audience=recruitment opens it)
+  const [recruit, setRecruit] = useState({ categories: [], country: "" });
+  const [recruitOptions, setRecruitOptions] = useState(null);
+  useEffect(() => {
+    if (audType !== "recruitment" || recruitOptions) return;
+    api("/admin/recruitment").then((r) => setRecruitOptions({ categories: r.categories || [], countries: (r.totals?.byCountry || []).map((c) => c.name).filter((c) => c && c !== "—") })).catch(() => setRecruitOptions({ categories: [], countries: [] }));
+  }, [audType, recruitOptions, api]);
   const [count, setCount] = useState(null);
   const [sending, setSending] = useState(null); // { message, remaining }
   const [notice, setNotice] = useState(null);
@@ -87,8 +96,9 @@ export default function AdminEmailMembers() {
     if (audType === "selected") return selected.length ? { type: "selected", userIds: selected.map((m) => m.id) } : null;
     if (audType === "group") return { type: "group", ...group };
     if (audType === "outside") return outside.trim() ? { type: "outside", emails: outside } : null;
+    if (audType === "recruitment") return { type: "recruitment", categories: recruit.categories, country: recruit.country || undefined };
     return { type: "all" };
-  }, [audType, single, selected, group, outside]);
+  }, [audType, single, selected, group, outside, recruit]);
 
   // Live count of who will get it
   useEffect(() => {
@@ -164,7 +174,7 @@ export default function AdminEmailMembers() {
         <div style={{ ...ui.card, display: "flex", flexDirection: "column", gap: 16 }}>
           <Field label="Who gets it">
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-              {[["member", "One member"], ["selected", "Selected members"], ["group", "A group"], ["all", "All members"], ["outside", "Outside emails"]].map(([v, l]) => (
+              {[["member", "One member"], ["selected", "Selected members"], ["group", "A group"], ["all", "All members"], ["outside", "Outside emails"], ["recruitment", "Recruitment list"]].map(([v, l]) => (
                 <button key={v} type="button" style={chip(audType === v)} onClick={() => setAudType(v)}>{l}</button>
               ))}
             </div>
@@ -181,6 +191,18 @@ export default function AdminEmailMembers() {
               <textarea style={{ ...ui.input, minHeight: 110, resize: "vertical", fontFamily: "monospace", fontSize: 13 }} value={outside} onChange={(e) => setOutside(e.target.value)} placeholder={"sponsor@company.com\ncoach@gym.com"} />
             </Field>
           )}
+          {audType === "recruitment" && (
+            <div style={{ display: "grid", gap: 12 }}>
+              <div style={{ ...ui.muted, lineHeight: 1.5 }}>People who joined at <strong style={{ color: "white" }}>ampexworldrecords.com/join</strong>, confirmed their email and agreed to emails. Each send goes to up to <strong style={{ color: "white" }}>500</strong> of them; those emailed longest ago go first, so sending again reaches the next 500. Unsubscribed contacts are never included.</div>
+              <div><span style={ui.label}>Category (any)</span><div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{(recruitOptions?.categories || []).map((c) => <button key={c} type="button" style={chip(recruit.categories.includes(c))} onClick={() => setRecruit((r) => ({ ...r, categories: r.categories.includes(c) ? r.categories.filter((x) => x !== c) : [...r.categories, c] }))}>{c}</button>)}</div></div>
+              <Field label="Country (optional)">
+                <select style={ui.input} value={recruit.country} onChange={(e) => setRecruit({ ...recruit, country: e.target.value })}>
+                  <option value="">All countries</option>
+                  {(recruitOptions?.countries || []).map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </Field>
+            </div>
+          )}
           {audType === "group" && options && (
             <div style={{ display: "grid", gap: 12 }}>
               <div><span style={ui.label}>Membership plan (any)</span><div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{options.memberships.map((m) => <button key={m} type="button" style={chip(group.membership.includes(m))} onClick={() => toggle("membership", m)}>{m.replace(/_/g, " ")}</button>)}</div></div>
@@ -194,7 +216,7 @@ export default function AdminEmailMembers() {
             </div>
           )}
           {err("audience")}
-          {audience && count && <div style={{ color: "#bbb", fontSize: 13 }}><strong style={{ color: "white" }}>{count.count}</strong> {audType === "outside" ? (count.count === 1 ? "address" : "addresses") : count.count === 1 ? "member" : "members"} will get this{count.skipped ? ` · ${count.skipped} ${audType === "outside" ? "unsubscribed earlier" : "opted out of promotional email"}` : ""}.</div>}
+          {audience && count && <div style={{ color: "#bbb", fontSize: 13 }}><strong style={{ color: "white" }}>{count.count}</strong> {audType === "outside" || audType === "recruitment" ? (count.count === 1 ? "address" : "addresses") : count.count === 1 ? "member" : "members"} will get this{count.skipped ? ` · ${count.skipped} ${audType === "outside" || audType === "recruitment" ? "unsubscribed earlier" : "opted out of promotional email"}` : ""}.</div>}
 
           <Field label="Type of email">
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>

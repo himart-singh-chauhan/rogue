@@ -212,6 +212,16 @@ const recordHistory = async (req, res) => {
 // @desc    Create a record submission
 // @route   POST /api/records
 // @access  Private
+// Does this member's active plan include "Priority review"?
+const hasPriorityReview = async (userId) => {
+  try {
+    const { data: m } = await supabase.from('memberships').select('tier').eq('user_id', userId).eq('status', 'active').order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if (!m?.tier) return false;
+    const { data: plan } = await supabase.from('membership_plans').select('priority_review').eq('slug', m.tier).maybeSingle();
+    return !!plan?.priority_review;
+  } catch { return false; }
+};
+
 const createRecord = async (req, res) => {
   const {
     title, category, description, value, unit,
@@ -273,9 +283,13 @@ const createRecord = async (req, res) => {
         .maybeSingle());
     }
 
+    // "Priority review" (Silver, Gold, Diamond, VIP…): the submission is marked Priority and goes to the front of
+    // the verification queue
+    const priority = await hasPriorityReview(req.user.id);
     const { data: createdRecord, error } = await supabase
       .from('records')
       .insert([{
+        ...(priority ? { verification_status: 'priority' } : {}),
         user_id: req.user.id,
         athlete_id: str(athleteId) || req.user.username || null,
         slug: await uniqueSlug(finalTitle),
