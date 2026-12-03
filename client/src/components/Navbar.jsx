@@ -51,7 +51,7 @@ const Navbar = () => {
     { label: "Inquiries (Contact Us)", icon: <Inbox size={16} />, to: "/admin?tab=inquiries" },
     { label: "Communications", icon: <MessageSquare size={16} />, to: "/admin?tab=communications" },
     { label: "Email Members", icon: <Mail size={16} />, to: "/admin?tab=emails" },
-    { label: "Promotions & Recruitment", icon: <Users size={16} />, to: "/admin?tab=recruitment" },
+    { label: "Community Email List", icon: <Users size={16} />, to: "/admin?tab=recruitment" },
     { label: "Moderation", icon: <ShieldAlert size={16} />, to: "/admin?tab=moderation" },
     { label: "Media Library", icon: <Image size={16} />, to: "/admin?tab=mediaLibrary" },
     { label: "Video Management", icon: <Video size={16} />, to: "/admin?tab=videoManagement" },

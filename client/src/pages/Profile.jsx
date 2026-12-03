@@ -1960,7 +1960,7 @@ const Profile = () => {
         </div>
       )}
 
-      <SponsorBanner slim placements={["profiles"]} />
+      <SponsorBanner placements={["profiles"]} />
 
       <Footer />
 

@@ -126,11 +126,11 @@ const positionOf = (s) => (POSITIONS.includes(s?.image_position) ? s.image_posit
 
 /**
  * Extra options:
- *   slim            wide and short (about 1920 × 380); the default on every page (Curtis, Dec 3)
+ *   slim            wide and short (about 1920 × 380) box; off by default: banners fill the full width at their own shape (Curtis, Dec 3)
  *   videoMaxHeight  cap for a commercial's height (the homepage top banner stays compact)
  *   variant "sidebar"  a small card for a side column (homepage sidebar)
  */
-const SponsorBanner = ({ placements = [], variant = "banner", style, slim = true, videoMaxHeight }) => {
+const SponsorBanner = ({ placements = [], variant = "banner", style, slim = false, videoMaxHeight }) => {
   const [sponsors, setSponsors] = useState([]);
   const [pos, setPos] = useState(0); // position in the rotation below
   const [overlayClosed, setOverlayClosed] = useState(false);
@@ -363,7 +363,7 @@ const SponsorBanner = ({ placements = [], variant = "banner", style, slim = true
                       ? { position: "relative", display: "block", width: "100%", height: "100%", objectFit: fit === "cover" ? "cover" : "contain", objectPosition: position }
                       : fit === "cover"
                       ? { position: "relative", display: "block", width: "100%", height: "clamp(110px, 22vw, 260px)", objectFit: "cover", objectPosition: position }
-                      : { position: "relative", display: "block", width: "100%", height: "auto", maxHeight: video ? "min(360px, 70vw)" : "min(560px, 90vw)", objectFit: "contain", objectPosition: position, margin: "0 auto" }}
+                      : { position: "relative", display: "block", width: "100%", height: "auto", maxHeight: video ? "min(360px, 70vw)" : "min(80vh, 900px)", objectFit: "contain", objectPosition: position, margin: "0 auto" }}
                   />
                 </div>
               )}

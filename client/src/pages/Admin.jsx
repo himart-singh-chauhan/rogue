@@ -91,7 +91,7 @@ const SPONSOR_WHERE = {
   record_page: "Each record's page, under the record.",
   rankings: "Rankings and leaderboard pages.",
   challenges: "Challenge page.",
-  profiles: "Member profile pages, as a slim wide banner (about 1920 × 400).",
+  profiles: "Member profile pages, full width (for a short banner use artwork about 1920 × 400).",
 };
 // Record and stream spots need a real record / stream to preview on
 const openSponsorPreview = async (sp) => {

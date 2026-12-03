@@ -48,8 +48,8 @@ export default function AdminRecruitment() {
   return (
     <div>
       <div style={{ marginBottom: 20 }}>
-        <div style={ui.eyebrow}>Promotions & Recruitment</div>
-        <h1 style={{ ...ui.h2, display: "flex", alignItems: "center", gap: 12 }}><Users size={28} color="#FF5500" /> Recruitment list</h1>
+        <div style={ui.eyebrow}>Join the Ampex Community · Promotions &amp; Recruitment</div>
+        <h1 style={{ ...ui.h2, display: "flex", alignItems: "center", gap: 12 }}><Users size={28} color="#FF5500" /> Community email list</h1>
         <p style={ui.sub}>Everyone who joined the Ampex community for free email updates. Share the link on Facebook, Instagram, TikTok and other platforms; only people who confirm their email (and agreed to emails) are sent anything, and every email has an unsubscribe link.</p>
       </div>
       {notice && <Notice type={notice.type} onClose={() => setNotice(null)}>{notice.text}</Notice>}

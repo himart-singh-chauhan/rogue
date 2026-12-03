@@ -174,7 +174,7 @@ export default function AdminEmailMembers() {
         <div style={{ ...ui.card, display: "flex", flexDirection: "column", gap: 16 }}>
           <Field label="Who gets it">
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-              {[["member", "One member"], ["selected", "Selected members"], ["group", "A group"], ["all", "All members"], ["outside", "Outside emails"], ["recruitment", "Recruitment list"]].map(([v, l]) => (
+              {[["member", "One member"], ["selected", "Selected members"], ["group", "A group"], ["all", "All members"], ["outside", "Outside emails"], ["recruitment", "Community email list"]].map(([v, l]) => (
                 <button key={v} type="button" style={chip(audType === v)} onClick={() => setAudType(v)}>{l}</button>
               ))}
             </div>
