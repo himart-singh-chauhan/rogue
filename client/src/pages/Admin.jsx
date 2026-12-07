@@ -42,6 +42,7 @@ import SponsorAdFields from "../components/admin/SponsorAdFields";
 import AdminSponsorOrder from "../components/admin/AdminSponsorOrder";
 import AdminInquiries from "../components/admin/AdminInquiries";
 import AdminRecruitment from "../components/admin/AdminRecruitment";
+import StripeStatus from "../components/admin/StripeStatus";
 import AdminSponsorshipOrders from "../components/admin/AdminSponsorshipOrders";
 import AdminSponsorshipSetup from "../components/admin/AdminSponsorshipSetup";
 import CategorySelect from "../components/admin/CategorySelect";
@@ -7628,6 +7629,8 @@ const Admin = () => {
                   <TrendingUp size={14} /> EXPORT LEDGER
                 </button>
               </div>
+
+              <StripeStatus />
 
               {/* Revenue Sub Tabs navigation */}
               <div style={{ display: "flex", gap: "24px", borderBottom: "1px solid rgba(255,255,255,0.05)", paddingBottom: "0px", marginBottom: "40px" }}>
