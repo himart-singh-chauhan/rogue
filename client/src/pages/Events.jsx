@@ -1747,12 +1747,12 @@ const Events = () => {
                 return <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "14px", lineHeight: 1.6 }}>No past events yet. Finished events appear here after the AMPEX team publishes them.</div>;
               }
               return (
-                <div style={{ display: "grid", gap: "10px" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "10px" }}>
                   {pastEvents.map((ev) => (
-                    <Link key={ev.id} to={`/stream/${ev.id}`} style={{ display: "flex", alignItems: "center", gap: "14px", textDecoration: "none", color: "white", background: "rgba(255,255,255,0.03)", borderRadius: "16px", padding: "10px 12px" }}>
+                    <Link key={ev.id} to={`/stream/${ev.id}`} style={{ display: "flex", minWidth: 0, alignItems: "center", gap: "14px", textDecoration: "none", color: "white", background: "rgba(255,255,255,0.03)", borderRadius: "16px", padding: "10px 12px" }}>
                       <img src={ev.img} alt="" loading="lazy" style={{ width: "64px", height: "44px", objectFit: "cover", borderRadius: "10px", flexShrink: 0 }} />
                       <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ fontSize: "13px", fontWeight: "900", textTransform: "uppercase", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{ev.title}</div>
+                        <div style={{ fontSize: "13px", fontWeight: "900", textTransform: "uppercase", lineHeight: 1.3, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflowWrap: "anywhere" }}>{ev.title}</div>
                         <div style={{ fontSize: "11px", fontWeight: "700", color: "rgba(255,255,255,0.5)" }}>{ev.rawDate ? new Date(ev.rawDate).toLocaleDateString("en-US", { dateStyle: "medium" }) : ""}{ev.isPaid ? " · paid event" : " · free"}</div>
                       </div>
                       <Play size={14} color="#FF6A00" />

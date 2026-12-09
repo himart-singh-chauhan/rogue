@@ -231,7 +231,7 @@ const GlobalLeaderboard = () => {
             </div>
 
             {/* STANDINGS TABLE */}
-            <div style={{ background: "rgba(255,255,255,0.01)", borderRadius: "32px", overflow: "hidden", border: "1px solid rgba(255,255,255,0.05)" }}>
+            <div className="glb-table" style={{ background: "rgba(255,255,255,0.01)", borderRadius: "32px", overflowX: "auto", overflowY: "hidden", WebkitOverflowScrolling: "touch", border: "1px solid rgba(255,255,255,0.05)" }}>
               {/* Header row */}
               <div style={{ 
                 display: "grid", 

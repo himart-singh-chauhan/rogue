@@ -710,7 +710,7 @@ const Profile = () => {
       </section>
 
       {/* 3. Main Content Dashboard Grid */}
-      <section className="container" style={{ padding: "20px 0 80px 0", display: "grid", gridTemplateColumns: "1fr 360px", gap: "48px" }}>
+      <section className="container profile-layout" style={{ padding: "20px 0 80px 0", display: "grid", gridTemplateColumns: "minmax(0, 1fr) 360px", gap: "48px" }}>
 
         {/* Left Column: Interactive Tab Dashboard */}
         <div>

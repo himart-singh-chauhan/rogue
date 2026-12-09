@@ -2511,3 +2511,49 @@ select option:checked, select option:hover, select option:focus {
   .hero-v3-sidebar-left, .hero-v3-sidebar-right { margin-top: 8px !important; }
   .hero-v3-inner { margin-top: 0 !important; padding-top: 12px; }
 }
+
+/* ── Tablets (Curtis, Dec 9: "Submit a Record" cut off, Live Events / Shop hidden on the iPad) ──
+   641–1280 px: the links wrap onto a second short row beside the logo instead of scrolling out of sight,
+   so every link is visible without swiping. Phones keep the swipe row and the ☰ menu. */
+@media (min-width: 641px) and (max-width: 1280px) {
+  .nav-strip {
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 4px;
+    overflow: visible;
+    -webkit-mask-image: none;
+    mask-image: none;
+    padding-right: 0;
+  }
+  .nav-strip > .nav-strip-item:first-child { margin-left: 0; }
+  .nav-strip > .nav-strip-item:last-child { margin-right: 0; }
+}
+
+/* ── Homepage "Join the global platform" + stat boxes ── */
+@media (max-width: 1100px) {
+  .home-join-footer { grid-template-columns: 1fr !important; gap: 28px !important; padding-bottom: 76px !important; }
+}
+@media (max-width: 480px) {
+  .home-join-stats { gap: 10px !important; }
+  .home-join-stats > div { padding: 14px !important; min-height: 116px !important; }
+}
+
+/* ── Cart: the order summary goes under the bag on tablets and phones (it ran off the right edge) ── */
+@media (max-width: 1024px) {
+  .cart-grid { grid-template-columns: minmax(0, 1fr) !important; gap: 32px !important; }
+}
+@media (max-width: 560px) {
+  .cart-page { padding-left: 4% !important; padding-right: 4% !important; }
+  .cart-item { padding: 16px !important; gap: 14px !important; }
+  .cart-item > img { width: 84px !important; height: 84px !important; }
+  .cart-summary { padding: 24px !important; border-radius: 24px !important; }
+  .cart-page h1 { font-size: 30px !important; }
+}
+
+/* ── My Profile: the side card (Athlete Dossier) goes under the main area on tablets (it stuck out on an 820px iPad) ── */
+@media (max-width: 1024px) {
+  .profile-layout { grid-template-columns: minmax(0, 1fr) !important; gap: 32px !important; }
+}
+
+/* ── Global Leaderboard: the 7-column table scrolls sideways inside its box on smaller screens (Points was cut off) ── */
+.glb-table > [style*="grid-template-columns"] { min-width: 1000px; }

@@ -59,7 +59,8 @@ const PageNav = ({ breadcrumbs = [] }) => {
       </div>
 
       {/* Bottom Row: Tab Bar */}
-      <div style={{ maxWidth: '1400px', width: '100%', minWidth: 0, margin: '0 auto', display: 'flex', gap: '24px', overflowX: 'auto', paddingBottom: '4px', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}>
+      {/* wraps onto a second line on phones / tablets so no tab is cut off at the edge (Curtis, Dec 9) */}
+      <div style={{ maxWidth: '1400px', width: '100%', minWidth: 0, margin: '0 auto', display: 'flex', flexWrap: 'wrap', columnGap: 'clamp(14px, 3vw, 24px)', rowGap: '6px', paddingBottom: '4px' }}>
         {[
           { icon: <Home size={14} />, label: 'Home', path: '/' },
           { icon: <Search size={14} />, label: 'Explore Records', path: '/explore-records' },

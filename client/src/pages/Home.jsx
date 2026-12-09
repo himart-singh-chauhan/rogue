@@ -896,7 +896,7 @@ const Home = () => {
         </div>
 
         {/* ── FULL-WIDTH FOOTER: Stats + Headline ── */}
-        <footer style={{ background: "#111", borderTop: "1px solid rgba(255,255,255,0.08)", marginTop: 40, padding: "50px 5% 50px", position: "relative", display: "grid", gridTemplateColumns: "1.6fr 1fr", gap: "20px", alignItems: "center" }}>
+        <footer className="home-join-footer" style={{ background: "#111", borderTop: "1px solid rgba(255,255,255,0.08)", marginTop: 40, padding: "50px 5% 50px", position: "relative", display: "grid", gridTemplateColumns: "1.6fr 1fr", gap: "20px", alignItems: "center" }}>
 
           {/* Left: Headline & Info */}
           <div style={{ textAlign: "left" }}>
@@ -917,7 +917,7 @@ const Home = () => {
           </div>
 
           {/* Right: Stats Boxes */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 16 }}>
+          <div className="home-join-stats" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 16 }}>
             {[
               { label: "Records Set", ...compact(siteStats?.recordsSet ?? 0), icon: <Trophy style={{ width: 16, height: 16 }} />, bg: "/assets/stats/records_set_bg.webp" },
               { label: siteStats?.countries === 1 ? "Country" : "Countries", ...compact(siteStats?.countries ?? 0), icon: <Target style={{ width: 16, height: 16 }} />, bg: "/assets/stats/countries_bg.webp" },
@@ -932,7 +932,7 @@ const Home = () => {
                 flexDirection: "column",
                 justifyContent: "space-between",
                 boxShadow: "0 4px 15px rgba(255,106,0,0.1)",
-                aspectRatio: "1 / 1",
+                minHeight: 132, // grows to fit the number and label (a fixed square cut them off on tablets)
                 position: 'relative',
                 overflow: 'hidden'
               }}>

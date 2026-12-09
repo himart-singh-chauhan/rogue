@@ -753,13 +753,13 @@ const Appeals = () => {
         </section>
 
         <section style={{ padding: "80px 5%", background: "linear-gradient(to bottom, #0F0F0F, #0A0A0A)" }}>
-           <div style={{ maxWidth: "1200px", margin: "0 auto", background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.05)", borderRadius: "40px", padding: "60px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "40px" }}>
+           <div style={{ maxWidth: "1200px", margin: "0 auto", background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.05)", borderRadius: "clamp(24px, 5vw, 40px)", padding: "clamp(24px, 6vw, 60px)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "40px" }}>
               <div>
                 <h4 style={{ fontSize: "24px", fontWeight: "950", textTransform: "uppercase", marginBottom: "12px" }}>SUBMISSION INSTRUCTIONS</h4>
                 <p style={{ color: "rgba(255,255,255,0.5)", fontSize: "14px" }}>Completed your application offline? Submit via official channels.</p>
               </div>
-              <div style={{ display: "flex", gap: "20px" }}>
-                <a href="mailto:records@ampexworldrecords.com" style={{ background: "rgba(255,106,0,0.1)", color: "#FF6A00", textDecoration: "none", padding: "20px 40px", borderRadius: "100px", fontWeight: "900", fontSize: "14px", display: "flex", alignItems: "center", gap: "12px", border: "1px solid rgba(255,106,0,0.2)" }}>
+              <div style={{ display: "flex", gap: "20px", minWidth: 0, maxWidth: "100%" }}>
+                <a href="mailto:records@ampexworldrecords.com" style={{ background: "rgba(255,106,0,0.1)", color: "#FF6A00", textDecoration: "none", padding: "clamp(14px, 3vw, 20px) clamp(16px, 5vw, 40px)", borderRadius: "100px", fontWeight: "900", fontSize: "clamp(11px, 3.2vw, 14px)", display: "flex", alignItems: "center", justifyContent: "center", gap: "10px", border: "1px solid rgba(255,106,0,0.2)", maxWidth: "100%", boxSizing: "border-box", overflowWrap: "anywhere", minWidth: 0 }}>
                    <Mail size={18} /> RECORDS@AMPEXWORLDRECORDS.COM
                 </a>
               </div>

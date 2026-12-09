@@ -7912,8 +7912,8 @@ const Admin = () => {
                   </div>
 
                   {/* Ledger Table */}
-                  <div style={{ background: "rgba(255,255,255,0.01)", border: "1px solid rgba(255,255,255,0.04)", borderRadius: "24px", overflow: "hidden", marginBottom: "56px", boxShadow: "0 20px 40px rgba(0,0,0,0.3)" }}>
-                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
+                  <div style={{ background: "rgba(255,255,255,0.01)", border: "1px solid rgba(255,255,255,0.04)", borderRadius: "24px", overflowX: "auto", overflowY: "hidden", WebkitOverflowScrolling: "touch", marginBottom: "56px", boxShadow: "0 20px 40px rgba(0,0,0,0.3)" }}>
+                    <table style={{ width: "100%", minWidth: "900px", borderCollapse: "collapse", fontSize: "12px" }}>
                       <thead>
                         <tr style={{ borderBottom: "1px solid rgba(255,255,255,0.05)", color: "#888", fontSize: "10px", fontWeight: "900", textTransform: "uppercase", letterSpacing: "1px" }}>
                           <th style={{ padding: "20px 24px", textAlign: "left" }}>CUSTOMER / ATHLETE</th>

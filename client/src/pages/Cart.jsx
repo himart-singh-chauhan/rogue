@@ -1,12 +1,14 @@
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ShoppingBag, ArrowLeft, Trash2, ChevronRight, Plus, Minus, CheckCircle2, Shield, AlertCircle } from "lucide-react";
+import { ShoppingBag, ArrowLeft, Trash2, ChevronRight, Plus, Minus, CheckCircle2, Shield, AlertCircle, Pencil, Check } from "lucide-react";
 import PageTransition from "../components/PageTransition";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import { apiCall, formatProductImage } from "../utils/api";
 import { useAuth } from "../context/AuthContext";
 import PointsEarnedPopup from "../components/PointsEarnedPopup";
+import ColorSwatches from "../components/ColorSwatches";
+import { availableColors } from "../utils/shopColors";
 import { goToCheckout, readPaymentReturn, clearPaymentReturn, checkPayment, cancelPayment } from "../utils/payments";
 
 const isTicket = (item) => item.type === "ticket" || String(item.title || "").toLowerCase().includes("spectator pass");
@@ -90,6 +92,7 @@ const Cart = () => {
   };
 
   const removeItem = (index) => {
+    setEdit(null);
     setItems(items.filter((_, i) => i !== index));
   };
 
@@ -100,6 +103,42 @@ const Cart = () => {
 
   const updateNotes = (index, notes) => {
     setItems(items.map((item, i) => (i === index ? { ...item, notes: notes.slice(0, 2000) } : item)));
+  };
+
+  // Edit an item's options (size, color) in the bag before paying (Curtis, Dec 9).
+  // The product's current sizes / colors / prices come from the shop; the line keeps its quantity and comments.
+  const [edit, setEdit] = React.useState(null); // { index, loading, product, size, color, error }
+  const openEdit = async (index) => {
+    const item = items[index];
+    if (String(item.id).length <= 8) { navigate(`/product/${item.id}`); return; } // built-in sample products: their page
+    setEdit({ index, loading: true, product: null, size: item.size || "", color: item.color || "", error: "" });
+    try {
+      const p = await apiCall(`/shop/${item.id}`, "GET");
+      const product = {
+        price: Number(p.price) || Number(item.price) || 0,
+        img: formatProductImage(p.image_url),
+        sizes: Array.isArray(p.sizes) ? p.sizes.filter((s) => s && s.size) : [],
+        colors: availableColors(p),
+      };
+      setEdit((e) => (e && e.index === index ? { ...e, loading: false, product } : e));
+    } catch {
+      setEdit((e) => (e && e.index === index ? { ...e, loading: false, error: "Could not load this product's options. Please try again." } : e));
+    }
+  };
+  const saveEdit = () => {
+    const { index, product, size, color } = edit;
+    if (product.sizes.length > 0 && !size) { setEdit({ ...edit, error: "Please select your correct size." }); return; }
+    if (product.colors.length > 0 && !color) { setEdit({ ...edit, error: "Please choose a color." }); return; }
+    const old = items[index];
+    const sizeRow = product.sizes.find((s) => s.size === size);
+    const colorRow = product.colors.find((c) => c.name === color);
+    const updated = { ...old, size, color, price: sizeRow && sizeRow.price != null && sizeRow.price !== "" ? Number(sizeRow.price) : product.price, img: colorRow?.image || product.img || old.img };
+    // the same product with the same options and comments already in the bag: put them together
+    const twin = items.findIndex((it, i) => i !== index && it.id === updated.id && (it.size || "") === size && (it.color || "") === color && (it.notes || "") === (updated.notes || ""));
+    setItems(twin > -1
+      ? items.map((it, i) => (i === twin ? { ...it, qty: it.qty + updated.qty } : it)).filter((_, i) => i !== index)
+      : items.map((it, i) => (i === index ? updated : it)));
+    setEdit(null);
   };
 
   const subtotal = items.reduce((acc, item) => acc + (item.price * item.qty), 0);
@@ -234,7 +273,7 @@ const Cart = () => {
         <Navbar />
         {pointsPopup && <PointsEarnedPopup points={pointsPopup.points} balance={pointsPopup.balance} onClose={() => setPointsPopup(null)} />}
 
-        <div style={{ padding: "180px 5% 120px", maxWidth: "1200px", margin: "0 auto", flex: 1 }}>
+        <div className="cart-page" style={{ padding: "180px 5% 120px", maxWidth: "1200px", width: "100%", boxSizing: "border-box", margin: "0 auto", flex: 1 }}>
           <Link to="/shop" style={{ display: "flex", alignItems: "center", gap: "8px", color: "rgba(255,255,255,0.4)", textDecoration: "none", fontSize: "14px", fontWeight: "700", marginBottom: "40px", transition: "color 0.2s" }} onMouseEnter={e => e.currentTarget.style.color = "white"} onMouseLeave={e => e.currentTarget.style.color = "rgba(255,255,255,0.4)"}>
             <ArrowLeft size={16} /> BACK TO SHOP
           </Link>
@@ -246,10 +285,10 @@ const Cart = () => {
             </div>
           )}
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 400px", gap: "60px" }}>
+          <div className="cart-grid" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 400px", gap: "60px" }}>
 
             {/* ITEM LIST */}
-            <div>
+            <div style={{ minWidth: 0 }}>
               <h1 style={{ fontSize: "40px", fontWeight: "950", textTransform: "uppercase", marginBottom: "40px" }}>YOUR SHOPPING <span style={{ color: "#FF6A00" }}>BAG</span></h1>
 
               {items.length > 0 ? (
@@ -257,13 +296,13 @@ const Cart = () => {
                   {items.map((item, index) => {
                     const uniqueKey = `${item.id}-${item.size || ""}-${item.color || ""}-${index}`;
                     return (
-                      <div key={uniqueKey} style={{ background: "#161616", borderRadius: "24px", padding: "24px", display: "flex", gap: "24px", border: "1px solid rgba(255,255,255,0.05)", transition: "all 0.3s ease" }}>
+                      <div key={uniqueKey} className="cart-item" style={{ background: "#161616", borderRadius: "24px", padding: "24px", display: "flex", gap: "24px", border: `1px solid ${edit?.index === index ? "rgba(255,106,0,0.5)" : "rgba(255,255,255,0.05)"}`, transition: "all 0.3s ease" }}>
                         <img loading="lazy" decoding="async" src={formatProductImage(item.img)} alt={item.title} style={{ width: "120px", height: "120px", borderRadius: "16px", objectFit: "contain", objectPosition: "center", background: "#0d0d0d", padding: "6px", boxSizing: "border-box", flexShrink: 0 }} />
-                        <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+                        <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
                           <div>
-                            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px", alignItems: "flex-start" }}>
-                              <h3 style={{ fontSize: "18px", fontWeight: "800", textTransform: "none", letterSpacing: "-0.01em" }}>{item.title}{isTicket(item) && <span style={{ display: "block", fontSize: "11px", fontWeight: "700", color: "#FF6A00", marginTop: "4px" }}>Event ticket{item.eventDate ? ` · ${new Date(item.eventDate).toLocaleDateString()}` : ""}</span>}</h3>
-                              <div style={{ fontSize: "18px", fontWeight: "900", color: "#FF6A00" }}>${(item.price * item.qty).toFixed(2)}</div>
+                            <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", marginBottom: "8px", alignItems: "flex-start" }}>
+                              <h3 style={{ fontSize: "18px", fontWeight: "800", textTransform: "none", letterSpacing: "-0.01em", minWidth: 0, overflowWrap: "anywhere" }}>{item.title}{isTicket(item) && <span style={{ display: "block", fontSize: "11px", fontWeight: "700", color: "#FF6A00", marginTop: "4px" }}>Event ticket{item.eventDate ? ` · ${new Date(item.eventDate).toLocaleDateString()}` : ""}</span>}</h3>
+                              <div style={{ fontSize: "18px", fontWeight: "900", color: "#FF6A00", whiteSpace: "nowrap" }}>${(item.price * item.qty).toFixed(2)}</div>
                             </div>
 
                             {/* Selected Options Label */}
@@ -271,6 +310,39 @@ const Cart = () => {
                               <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "14px" }}>
                                 {item.size && <span style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.05)", padding: "4px 10px", borderRadius: "6px", fontSize: "10px", fontWeight: "800", color: "rgba(255,255,255,0.5)" }}>{item.size}</span>}
                                 {item.color && <span style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.05)", padding: "4px 10px", borderRadius: "6px", fontSize: "10px", fontWeight: "800", color: "rgba(255,255,255,0.5)" }}>{item.color}</span>}
+                              </div>
+                            )}
+                            {edit?.index === index && (
+                              <div className="cart-edit" style={{ background: "#0f0f0f", border: "1px solid rgba(255,106,0,0.3)", borderRadius: "14px", padding: "14px", marginBottom: "12px" }}>
+                                <div style={{ fontSize: "10px", fontWeight: 900, color: "#FF6A00", letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: "10px" }}>Change options</div>
+                                {edit.loading ? <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "13px" }}>Loading options…</div> : edit.product ? (
+                                  <>
+                                    {edit.product.sizes.length > 0 && (
+                                      <div>
+                                        <div style={{ fontSize: "10px", fontWeight: 900, color: "rgba(255,255,255,0.45)", textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: "8px" }}>Size{edit.size ? <span style={{ color: "white", marginLeft: 6 }}>· {edit.size}</span> : null}</div>
+                                        <div role="radiogroup" aria-label="Size" style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                                          {edit.product.sizes.map((s) => {
+                                            const on = edit.size === s.size;
+                                            return (
+                                              <button key={s.size} type="button" role="radio" aria-checked={on} onClick={() => setEdit({ ...edit, size: s.size, error: "" })}
+                                                style={{ minWidth: "64px", padding: "8px 12px", borderRadius: "12px", cursor: "pointer", fontSize: "12px", fontWeight: 900, display: "flex", flexDirection: "column", alignItems: "center", gap: "2px", background: on ? "#FF6A00" : "rgba(255,255,255,0.03)", color: on ? "white" : "rgba(255,255,255,0.7)", border: on ? "2px solid #FF6A00" : "1px solid rgba(255,255,255,0.1)" }}>
+                                                <span style={{ display: "flex", alignItems: "center", gap: "4px" }}>{on && <Check size={11} />}{s.size}</span>
+                                                {s.price != null && s.price !== "" && <span style={{ fontSize: "10px", fontWeight: 700, opacity: 0.85 }}>${Number(s.price).toFixed(2)}</span>}
+                                              </button>
+                                            );
+                                          })}
+                                        </div>
+                                      </div>
+                                    )}
+                                    <ColorSwatches colors={edit.product.colors} value={edit.color} onChange={(name) => setEdit({ ...edit, color: name, error: "" })} size={28} compact={edit.product.sizes.length === 0} />
+                                    {edit.product.sizes.length === 0 && edit.product.colors.length === 0 && <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "13px" }}>This product has no size or color to choose.</div>}
+                                  </>
+                                ) : null}
+                                {edit.error && <div role="alert" style={{ color: "#ef4444", fontSize: "12px", fontWeight: 800, marginTop: "10px" }}>{edit.error}</div>}
+                                <div style={{ display: "flex", gap: "8px", marginTop: "14px", flexWrap: "wrap" }}>
+                                  {edit.product && <button type="button" onClick={saveEdit} style={{ background: "#FF6A00", color: "white", border: "none", borderRadius: "10px", padding: "9px 18px", fontSize: "12px", fontWeight: 900, cursor: "pointer", display: "flex", alignItems: "center", gap: "6px" }}><Check size={14} /> SAVE CHANGES</button>}
+                                  <button type="button" onClick={() => setEdit(null)} style={{ background: "transparent", color: "rgba(255,255,255,0.7)", border: "1px solid rgba(255,255,255,0.15)", borderRadius: "10px", padding: "9px 18px", fontSize: "12px", fontWeight: 900, cursor: "pointer" }}>CANCEL</button>
+                                </div>
                               </div>
                             )}
                             {!isTicket(item) && (
@@ -285,7 +357,7 @@ const Cart = () => {
                             )}
                           </div>
 
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "10px" }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap", marginTop: "10px" }}>
                             {/* Quantity Controls */}
                             <div style={{ display: "inline-flex", alignItems: "center", background: "rgba(255, 255, 255, 0.02)", border: "1px solid rgba(255, 255, 255, 0.05)", borderRadius: "100px", padding: "4px" }}>
                               <button
@@ -309,6 +381,17 @@ const Cart = () => {
                               </button>
                             </div>
 
+                            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                            {!isTicket(item) && (
+                              <button
+                                type="button"
+                                aria-label={`Edit ${item.title}`}
+                                onClick={() => (edit?.index === index ? setEdit(null) : openEdit(index))}
+                                style={{ background: edit?.index === index ? "rgba(255,106,0,0.12)" : "rgba(255,255,255,0.03)", border: `1px solid ${edit?.index === index ? "rgba(255,106,0,0.4)" : "rgba(255,255,255,0.1)"}`, color: edit?.index === index ? "#FF6A00" : "rgba(255,255,255,0.75)", padding: "8px 16px", borderRadius: "10px", cursor: "pointer", display: "flex", alignItems: "center", gap: "8px", fontSize: "11px", fontWeight: "800" }}
+                              >
+                                <Pencil size={14} /> EDIT
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => removeItem(index)}
@@ -339,6 +422,7 @@ const Cart = () => {
                             >
                               <Trash2 size={14} /> REMOVE
                             </button>
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -357,7 +441,7 @@ const Cart = () => {
             </div>
 
             {/* SUMMARY */}
-            <div style={{ background: "#161616", borderRadius: "32px", padding: "40px", height: "fit-content", border: "1px solid rgba(255,255,255,0.05)" }}>
+            <div className="cart-summary" style={{ background: "#161616", borderRadius: "32px", padding: "40px", height: "fit-content", border: "1px solid rgba(255,255,255,0.05)", minWidth: 0 }}>
               <h2 style={{ fontSize: "20px", fontWeight: "900", textTransform: "uppercase", marginBottom: "32px" }}>ORDER SUMMARY</h2>
 
               <div style={{ display: "flex", flexDirection: "column", gap: "16px", marginBottom: "24px" }}>
@@ -456,6 +540,7 @@ const Cart = () => {
                     onChange={(e) => setCoupon(e.target.value)}
                     style={{
                       flex: 1,
+                      minWidth: 0,
                       background: "rgba(0,0,0,0.3)",
                       border: "1px solid rgba(255,255,255,0.05)",
                       borderRadius: "12px",
