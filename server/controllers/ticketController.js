@@ -141,6 +141,17 @@ const verifyTicket = async (req, res) => {
       });
     }
 
+    // Admins can always watch (same rule as the playback endpoint), so they can check a stream before and during
+    // a paid event without buying a pass. hasTicket stays false: they hold no pass.
+    if (req.user?.is_admin) {
+      return res.json({
+        hasTicket: false,
+        canWatch: true,
+        reason: 'admin',
+        event: { isPaid: true, ticketPrice: event.ticket_price }
+      });
+    }
+
     // Check for valid ticket
     const { data: ticket } = await supabase
       .from('tickets')
