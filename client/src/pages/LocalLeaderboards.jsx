@@ -21,6 +21,12 @@ import SponsorBanner from "../components/SponsorBanner";
 import ScrollReveal from "../components/ScrollReveal";
 import { motion, AnimatePresence } from "motion/react";
 
+// Search and filter fields: a clearly visible outline (orange when hovered / in use)
+const FIELD_LINE = "rgba(255,255,255,0.5)";
+const FIELD_HOVER = "rgba(255,255,255,0.8)";
+const FIELD_BORDER = `2px solid ${FIELD_LINE}`;
+const FIELD_BG = "rgba(255,255,255,0.05)";
+
 const CustomSelect = ({ value, onChange, options, label }) => (
   <div style={{ position: "relative", flex: "1", minWidth: "180px" }}>
     <label style={{ display: "block", fontSize: "10px", fontWeight: "900", color: "rgba(255,255,255,0.4)", textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: "8px" }}>{label}</label>
@@ -31,8 +37,8 @@ const CustomSelect = ({ value, onChange, options, label }) => (
         style={{ 
           width: "100%", 
           appearance: "none", 
-          background: "rgba(255,255,255,0.03)", 
-          border: "1px solid rgba(255,255,255,0.05)", 
+          background: FIELD_BG, 
+          border: FIELD_BORDER, 
           borderRadius: "12px", 
           padding: "12px 40px 12px 16px", 
           color: "white", 
@@ -42,12 +48,14 @@ const CustomSelect = ({ value, onChange, options, label }) => (
           cursor: "pointer",
           transition: "all 0.2s"
         }}
-        onMouseEnter={e => e.currentTarget.style.borderColor = "rgba(255,255,255,0.2)"}
-        onMouseLeave={e => e.currentTarget.style.borderColor = "rgba(255,255,255,0.05)"}
+        onMouseEnter={e => e.currentTarget.style.borderColor = FIELD_HOVER}
+        onMouseLeave={e => { if (document.activeElement !== e.currentTarget) e.currentTarget.style.borderColor = FIELD_LINE; }}
+        onFocus={e => e.currentTarget.style.borderColor = "#FF6A00"}
+        onBlur={e => e.currentTarget.style.borderColor = FIELD_LINE}
       >
         {options.map(opt => <option key={opt} value={opt} style={{ background: "#111", color: "white" }}>{opt}</option>)}
       </select>
-      <div style={{ position: "absolute", right: "16px", top: "50%", transform: "translateY(-50%)", pointerEvents: "none", color: "rgba(255,255,255,0.4)", fontSize: "12px" }}>▼</div>
+      <div style={{ position: "absolute", right: "16px", top: "50%", transform: "translateY(-50%)", pointerEvents: "none", color: "rgba(255,255,255,0.7)", fontSize: "12px" }}>▼</div>
     </div>
   </div>
 );
@@ -56,7 +64,8 @@ const LocalLeaderboards = () => {
   const navigate = useNavigate();
   const [selectedCountry, setSelectedCountry] = useState("United States");
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeCategory, setActiveCategory] = useState("Athletics");
+  const [activeCategory, setActiveCategory] = useState("All Categories");
+  const [catFind, setCatFind] = useState("");
   const [activeAgeGroup, setActiveAgeGroup] = useState("All Ages");
   const [activeSort, setActiveSort] = useState("Highest Score");
 
@@ -81,19 +90,29 @@ const LocalLeaderboards = () => {
       .catch(err => console.error("Error fetching countries:", err));
   }, []);
 
-  const categories = [
-    "Athletics", 
-    "Strength", 
-    "Endurance", 
-    "Balance", 
-    "Skills", 
-    "Gaming", 
-    "Water Sports", 
-    "Reaction", 
-    "Mind & Memory", 
-    "Action Sports", 
-    "Other"
-  ];
+  // Every category on the site (Admin → Categories), subcategories under their main category (Curtis, Dec 10)
+  const [catTree, setCatTree] = useState([]);
+  useEffect(() => {
+    apiCall("/categories", "GET")
+      .then((d) => setCatTree(Array.isArray(d?.categories) ? d.categories : []))
+      .catch(() => setCatTree([]));
+  }, []);
+  const categoryOptions = React.useMemo(() => {
+    const out = [{ name: "All Categories", depth: 0, names: null }];
+    const walk = (nodes, depth) => (nodes || []).filter((c) => c && c.name && c.active !== false).forEach((c) => {
+      const names = [];
+      const collect = (n) => { names.push(String(n.name).toLowerCase()); (n.children || []).forEach(collect); };
+      collect(c);
+      out.push({ name: c.name, depth, names });
+      walk(c.children, depth + 1);
+    });
+    walk(catTree, 0);
+    return out;
+  }, [catTree]);
+  const activeOption = categoryOptions.find((c) => c.name === activeCategory) || categoryOptions[0];
+  const shownCategories = catFind.trim()
+    ? categoryOptions.filter((c) => c.name.toLowerCase().includes(catFind.trim().toLowerCase()))
+    : categoryOptions;
 
   // Using a flat array here so we can filter by country, category, and age division dynamically
   const mockLocalData = [
@@ -156,7 +175,8 @@ const LocalLeaderboards = () => {
   }, []);
 
   const getRankings = () => {
-    let list = recordsData.filter(item => item.country === selectedCountry && item.category === activeCategory);
+    // a main category also shows its subcategories' records; names match whatever their capitals
+    let list = recordsData.filter(item => item.country === selectedCountry && (!activeOption.names || activeOption.names.includes(String(item.category || "").toLowerCase())));
     
     if (activeAgeGroup !== "All Ages") {
       list = list.filter(item => item.ageGroup === activeAgeGroup);
@@ -226,21 +246,33 @@ const LocalLeaderboards = () => {
         <section style={{ padding: "0 5% 120px" }}>
           <div style={{ maxWidth: "1200px", margin: "0 auto" }}>
             
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 3fr", gap: "48px", alignItems: "start" }}>
-              
-              {/* Left Sidebar Category selectors */}
-              <aside style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.05)", borderRadius: "24px", padding: "20px" }}>
-                <h4 style={{ fontSize: "11px", fontWeight: "900", color: "rgba(255,255,255,0.4)", textTransform: "uppercase", letterSpacing: "0.15em", padding: "0 12px 16px" }}>DISCIPLINE</h4>
-                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                  {categories.map(cat => (
+            <div className="llb-grid" style={{ display: "grid", gridTemplateColumns: "minmax(220px, 1fr) minmax(0, 3fr)", gap: "48px", alignItems: "start" }}>
+
+              {/* Left Sidebar: every category (scroll the list, or type to find one); phones get a dropdown */}
+              <aside style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.05)", borderRadius: "24px", padding: "20px", minWidth: 0 }}>
+                <h4 style={{ fontSize: "11px", fontWeight: "900", color: "rgba(255,255,255,0.4)", textTransform: "uppercase", letterSpacing: "0.15em", padding: "0 12px 12px" }}>CATEGORY <span style={{ color: "rgba(255,255,255,0.3)" }}>({categoryOptions.length - 1})</span></h4>
+                <div className="llb-cat-select">
+                  <CustomSelect label="Choose a category" value={activeCategory} onChange={setActiveCategory} options={categoryOptions.map((c) => c.name)} />
+                </div>
+                <div className="llb-cat-browse">
+                <div style={{ position: "relative", marginBottom: "12px" }}>
+                  <Search style={{ position: "absolute", left: "14px", top: "50%", transform: "translateY(-50%)", color: "rgba(255,255,255,0.6)", pointerEvents: "none" }} size={14} />
+                  <input type="text" aria-label="Find a category" placeholder="Find a category…" value={catFind} onChange={(e) => setCatFind(e.target.value)}
+                    style={{ width: "100%", boxSizing: "border-box", background: FIELD_BG, border: FIELD_BORDER, borderRadius: "12px", padding: "10px 12px 10px 36px", color: "white", fontSize: "13px", fontWeight: 700, outline: "none" }}
+                    onFocus={(e) => (e.currentTarget.style.borderColor = "#FF6A00")} onBlur={(e) => (e.currentTarget.style.borderColor = FIELD_LINE)} />
+                </div>
+                <div className="llb-cat-list" style={{ display: "flex", flexDirection: "column", gap: "4px", maxHeight: "460px", overflowY: "auto", paddingRight: "4px" }}>
+                  {shownCategories.length === 0 && <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "13px", padding: "8px 12px" }}>No category matches.</div>}
+                  {shownCategories.map(({ name: cat, depth }) => (
                     <button
                       key={cat}
+                      type="button"
                       onClick={() => setActiveCategory(cat)}
                       style={{
                         background: activeCategory === cat ? "rgba(255,106,0,0.1)" : "transparent",
-                        color: activeCategory === cat ? "#FF6A00" : "white",
+                        color: activeCategory === cat ? "#FF6A00" : depth ? "rgba(255,255,255,0.75)" : "white",
                         border: "none",
-                        padding: "12px 20px",
+                        padding: `11px 16px 11px ${16 + depth * 16}px`,
                         borderRadius: "14px",
                         fontWeight: "800",
                         fontSize: "13px",
@@ -258,10 +290,11 @@ const LocalLeaderboards = () => {
                         if(activeCategory !== cat) e.currentTarget.style.background = "transparent"
                       }}
                     >
-                      {cat}
-                      <ChevronRight size={14} style={{ opacity: activeCategory === cat ? 1 : 0 }} />
+                      <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{depth ? "↳ " : ""}{cat}</span>
+                      <ChevronRight size={14} style={{ opacity: activeCategory === cat ? 1 : 0, flexShrink: 0 }} />
                     </button>
                   ))}
+                </div>
                 </div>
               </aside>
 
@@ -289,7 +322,7 @@ const LocalLeaderboards = () => {
                   
                   <div style={{ position: "relative", minWidth: "200px", flex: "1" }}>
                     <label style={{ display: "block", fontSize: "10px", fontWeight: "900", color: "rgba(255,255,255,0.4)", textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: "8px" }}>Search Local</label>
-                    <Search style={{ position: "absolute", left: "16px", top: "35px", color: "rgba(255,255,255,0.3)" }} size={16} />
+                    <Search style={{ position: "absolute", left: "16px", top: "36px", color: "rgba(255,255,255,0.6)", pointerEvents: "none" }} size={16} />
                     <input
                       type="text"
                       placeholder="Athlete or Event..."
@@ -297,8 +330,8 @@ const LocalLeaderboards = () => {
                       onChange={e => setSearchQuery(e.target.value)}
                       style={{
                         width: "100%",
-                        background: "rgba(255,255,255,0.03)",
-                        border: "1px solid rgba(255,255,255,0.05)",
+                        background: FIELD_BG,
+                        border: FIELD_BORDER,
                         borderRadius: "12px",
                         padding: "12px 20px 12px 40px",
                         fontSize: "13px",
@@ -308,7 +341,7 @@ const LocalLeaderboards = () => {
                         transition: "all 0.2s"
                       }}
                       onFocus={e => e.currentTarget.style.borderColor = "#FF6A00"}
-                      onBlur={e => e.currentTarget.style.borderColor = "rgba(255,255,255,0.05)"}
+                      onBlur={e => e.currentTarget.style.borderColor = FIELD_LINE}
                     />
                   </div>
                 </div>

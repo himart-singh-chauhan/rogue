@@ -23,6 +23,12 @@ import SponsorBanner from "../components/SponsorBanner";
 import ScrollReveal from "../components/ScrollReveal";
 import { motion } from "motion/react";
 
+// Search and filter fields: a clearly visible outline (orange when hovered / in use)
+const FIELD_LINE = "rgba(255,255,255,0.5)";
+const FIELD_HOVER = "rgba(255,255,255,0.8)";
+const FIELD_BORDER = `2px solid ${FIELD_LINE}`;
+const FIELD_BG = "rgba(255,255,255,0.05)";
+
 const CustomSelect = ({ value, onChange, options, label }) => (
   <div style={{ position: "relative", flex: "1", minWidth: "200px" }}>
     <label style={{ display: "block", fontSize: "10px", fontWeight: "900", color: "rgba(255,255,255,0.4)", textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: "8px" }}>{label}</label>
@@ -33,8 +39,8 @@ const CustomSelect = ({ value, onChange, options, label }) => (
         style={{ 
           width: "100%", 
           appearance: "none", 
-          background: "rgba(255,255,255,0.03)", 
-          border: "1px solid rgba(255,255,255,0.05)", 
+          background: FIELD_BG, 
+          border: FIELD_BORDER, 
           borderRadius: "12px", 
           padding: "14px 40px 14px 16px", 
           color: "white", 
@@ -44,12 +50,14 @@ const CustomSelect = ({ value, onChange, options, label }) => (
           cursor: "pointer",
           transition: "all 0.2s"
         }}
-        onMouseEnter={e => e.currentTarget.style.borderColor = "rgba(255,255,255,0.2)"}
-        onMouseLeave={e => e.currentTarget.style.borderColor = "rgba(255,255,255,0.05)"}
+        onMouseEnter={e => e.currentTarget.style.borderColor = FIELD_HOVER}
+        onMouseLeave={e => { if (document.activeElement !== e.currentTarget) e.currentTarget.style.borderColor = FIELD_LINE; }}
+        onFocus={e => e.currentTarget.style.borderColor = "#FF6A00"}
+        onBlur={e => e.currentTarget.style.borderColor = FIELD_LINE}
       >
         {options.map(opt => <option key={opt} value={opt} style={{ background: "#111", color: "white" }}>{opt}</option>)}
       </select>
-      <div style={{ position: "absolute", right: "16px", top: "50%", transform: "translateY(-50%)", pointerEvents: "none", color: "rgba(255,255,255,0.4)", fontSize: "12px" }}>▼</div>
+      <div style={{ position: "absolute", right: "16px", top: "50%", transform: "translateY(-50%)", pointerEvents: "none", color: "rgba(255,255,255,0.7)", fontSize: "12px" }}>▼</div>
     </div>
   </div>
 );
@@ -206,7 +214,7 @@ const GlobalLeaderboard = () => {
               
               <div style={{ position: "relative", minWidth: "250px", flex: "1" }}>
                 <label style={{ display: "block", fontSize: "10px", fontWeight: "900", color: "rgba(255,255,255,0.4)", textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: "8px" }}>Search Athletes</label>
-                <Search style={{ position: "absolute", left: "16px", top: "36px", color: "rgba(255,255,255,0.3)" }} size={16} />
+                <Search style={{ position: "absolute", left: "16px", top: "36px", color: "rgba(255,255,255,0.6)", pointerEvents: "none" }} size={16} />
                 <input 
                   type="text" 
                   placeholder="Athlete name..." 
@@ -214,8 +222,8 @@ const GlobalLeaderboard = () => {
                   onChange={(e) => setSearchQuery(e.target.value)}
                   style={{ 
                     width: "100%", 
-                    background: "rgba(255,255,255,0.03)", 
-                    border: "1px solid rgba(255,255,255,0.05)", 
+                    background: FIELD_BG, 
+                    border: FIELD_BORDER, 
                     borderRadius: "12px", 
                     padding: "14px 20px 14px 44px", 
                     color: "white", 
@@ -225,7 +233,7 @@ const GlobalLeaderboard = () => {
                     transition: "all 0.2s"
                   }}
                   onFocus={e => e.currentTarget.style.borderColor = "#FF6A00"}
-                  onBlur={e => e.currentTarget.style.borderColor = "rgba(255,255,255,0.05)"}
+                  onBlur={e => e.currentTarget.style.borderColor = FIELD_LINE}
                 />
               </div>
             </div>

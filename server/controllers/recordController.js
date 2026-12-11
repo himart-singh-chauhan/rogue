@@ -222,6 +222,9 @@ const hasPriorityReview = async (userId) => {
   } catch { return false; }
 };
 
+// The Record Media Use Disclaimer members agree to when submitting (kept with each record)
+const MEDIA_DISCLAIMER = 'I have read and understand that any images, sound or audio recordings, videos, or posters I submit with my record may be used by Ampex World Records at a later date for Ampex World Records purposes without requesting additional permission.';
+
 const createRecord = async (req, res) => {
   const {
     title, category, description, value, unit,
@@ -232,6 +235,10 @@ const createRecord = async (req, res) => {
   try {
     if (!str(title).trim() || !str(category).trim()) {
       return res.status(400).json({ message: 'Title and category are required' });
+    }
+    // Record Media Use Disclaimer: the member must tick it before submitting (Curtis, Dec 10)
+    if (req.body.mediaConsent !== true) {
+      return res.status(400).json({ message: 'Please read the Media Use Disclaimer and tick the box to agree before submitting your record.' });
     }
 
     // Try These Records: an attempt at an open record takes its title and category from it
@@ -319,6 +326,15 @@ const createRecord = async (req, res) => {
       throw error;
     }
     if (slot.usedCredit) await packs.logCreditUse(req.user.id, createdRecord.id);
+
+    // Keep the member's Media Use Disclaimer agreement with the record (when, and the exact wording).
+    // Saved separately so a submission still goes through if the columns haven't been added yet.
+    {
+      const consent = { media_consent_at: new Date().toISOString(), media_consent_text: MEDIA_DISCLAIMER };
+      const { error: consentError } = await supabase.from('records').update(consent).eq('id', createdRecord.id);
+      if (consentError) console.error(`[media consent] not saved for ${createdRecord.id}:`, consentError.message);
+      else Object.assign(createdRecord, consent);
+    }
 
     // record_meta with pending payment status
     const { error: metaError } = await supabase.from('record_meta').insert([{

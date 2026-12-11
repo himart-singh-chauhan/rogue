@@ -42,6 +42,7 @@ import { Link, useNavigate } from "react-router-dom";
 import EvidencePreview, { videoThumbnailFor } from "../components/EvidencePreview";
 import ScrollReveal from "../components/ScrollReveal";
 import { API_URL, apiCall, uploadDirect } from "../utils/api";
+import MediaDisclaimer from "../components/MediaDisclaimer";
 
 // Supabase free plan: 50 MB per file. Bigger footage should be submitted as a YouTube / Vimeo link.
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
@@ -232,6 +233,7 @@ const Verify = () => {
     noIllegalActivity: false,
     authenticEvidence: false,
     followedRules: false,
+    mediaConsent: false, // Record Media Use Disclaimer: unticked until the member agrees (Curtis, Dec 10)
     challengeRulesAck: false, // Try These Records: read this challenge's rules, video requirements and safety notes
 
     // Section 8
@@ -381,7 +383,8 @@ const Verify = () => {
         evidenceUrl: formData.youtubeLink || uploadedVideoUrl,
         thumbnailUrl: uploadedImageUrl !== "pending_upload" ? uploadedImageUrl : "pending_upload",
         paymentStatus: 'pending_payment',
-        ...(openRecord ? { openRecordId: openRecord.id } : {})
+        ...(openRecord ? { openRecordId: openRecord.id } : {}),
+        mediaConsent: formData.mediaConsent === true
       };
 
       const response = await apiCall('/records', 'POST', submissionData, user.token);
@@ -2333,6 +2336,8 @@ const Verify = () => {
                           ))}
                         </div>
 
+                        <MediaDisclaimer checked={formData.mediaConsent} onChange={(v) => setFormData({ ...formData, mediaConsent: v })} style={{ marginBottom: "32px" }} />
+
                         {/* DIGITAL SIGNATURE */}
                         <div style={{ background: "rgba(255,106,0,0.03)", border: "1px solid rgba(255,106,0,0.2)", borderRadius: "24px", padding: "32px", marginBottom: "48px" }}>
                           <h4 style={{ fontSize: "14px", fontWeight: "900", color: "#FF6A00", textTransform: "uppercase", marginBottom: "20px" }}>DIGITAL SIGNATURE</h4>
@@ -2361,23 +2366,23 @@ const Verify = () => {
                         <div style={{ textAlign: "center" }}>
                           <button
                             onClick={nextStep}
-                            disabled={loading || !formData.safetyConfirmed || !formData.noIllegalActivity || !formData.authenticEvidence || !formData.followedRules || !formData.declarationSigned || !formData.declarationDate || (openRecord && !formData.challengeRulesAck)}
+                            disabled={loading || !formData.safetyConfirmed || !formData.noIllegalActivity || !formData.authenticEvidence || !formData.followedRules || !formData.declarationSigned || !formData.declarationDate || (openRecord && !formData.challengeRulesAck) || !formData.mediaConsent}
                             style={{
-                              background: (loading || !formData.safetyConfirmed || !formData.noIllegalActivity || !formData.authenticEvidence || !formData.followedRules || !formData.declarationSigned || !formData.declarationDate || (openRecord && !formData.challengeRulesAck)) ? "rgba(255,255,255,0.1)" : "#FF6A00",
-                              color: (loading || !formData.safetyConfirmed || !formData.noIllegalActivity || !formData.authenticEvidence || !formData.followedRules || !formData.declarationSigned || !formData.declarationDate || (openRecord && !formData.challengeRulesAck)) ? "rgba(255,255,255,0.4)" : "white",
+                              background: (loading || !formData.safetyConfirmed || !formData.noIllegalActivity || !formData.authenticEvidence || !formData.followedRules || !formData.declarationSigned || !formData.declarationDate || (openRecord && !formData.challengeRulesAck) || !formData.mediaConsent) ? "rgba(255,255,255,0.1)" : "#FF6A00",
+                              color: (loading || !formData.safetyConfirmed || !formData.noIllegalActivity || !formData.authenticEvidence || !formData.followedRules || !formData.declarationSigned || !formData.declarationDate || (openRecord && !formData.challengeRulesAck) || !formData.mediaConsent) ? "rgba(255,255,255,0.4)" : "white",
                               border: "none",
                               borderRadius: "100px",
                               padding: "24px 64px",
                               fontSize: "18px",
                               fontWeight: "950",
                               textTransform: "uppercase",
-                              cursor: (loading || !formData.safetyConfirmed || !formData.noIllegalActivity || !formData.authenticEvidence || !formData.followedRules || !formData.declarationSigned || !formData.declarationDate || (openRecord && !formData.challengeRulesAck)) ? "not-allowed" : "pointer",
+                              cursor: (loading || !formData.safetyConfirmed || !formData.noIllegalActivity || !formData.authenticEvidence || !formData.followedRules || !formData.declarationSigned || !formData.declarationDate || (openRecord && !formData.challengeRulesAck) || !formData.mediaConsent) ? "not-allowed" : "pointer",
                               display: "flex",
                               alignItems: "center",
                               justifyContent: "center",
                               gap: "16px",
                               margin: "0 auto 24px",
-                              boxShadow: (loading || !formData.safetyConfirmed || !formData.noIllegalActivity || !formData.authenticEvidence || !formData.followedRules || !formData.declarationSigned || !formData.declarationDate || (openRecord && !formData.challengeRulesAck)) ? "none" : "0 20px 40px rgba(255,106,0,0.3)",
+                              boxShadow: (loading || !formData.safetyConfirmed || !formData.noIllegalActivity || !formData.authenticEvidence || !formData.followedRules || !formData.declarationSigned || !formData.declarationDate || (openRecord && !formData.challengeRulesAck) || !formData.mediaConsent) ? "none" : "0 20px 40px rgba(255,106,0,0.3)",
                               transition: "all 0.3s"
                             }}
                             onMouseEnter={e => { if(!e.currentTarget.disabled) e.currentTarget.style.transform = "scale(1.02)" }}

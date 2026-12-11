@@ -6,6 +6,7 @@ import { UploadCloud, Loader2 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { apiCall, uploadDirect } from "../utils/api";
 import SubmissionAllowanceNote from "./SubmissionAllowanceNote";
+import MediaDisclaimer from "./MediaDisclaimer";
 
 const input = { width: "100%", background: "#0A0A0A", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 14, padding: "14px 16px", color: "white", fontSize: 15, outline: "none", boxSizing: "border-box" };
 const label = { display: "block", fontSize: 11, fontWeight: 900, letterSpacing: "0.1em", textTransform: "uppercase", color: "rgba(255,255,255,0.6)", marginBottom: 8 };
@@ -22,6 +23,7 @@ export default function ChallengeSubmitForm({ challenge }) {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(null);
   const [error, setError] = useState("");
+  const [mediaConsent, setMediaConsent] = useState(false); // Record Media Use Disclaimer: unticked until the member agrees
   const timed = challenge.scoring === "fastest" || challenge.scoring === "longest";
   const unit = challenge.measurementUnit || (timed ? "seconds" : "reps");
 
@@ -31,6 +33,7 @@ export default function ChallengeSubmitForm({ challenge }) {
     const value = Number(String(result).replace(",", "."));
     if (!result || !Number.isFinite(value) || value <= 0) { setError(timed ? "Enter your time in seconds (for example 12.48)." : `Enter your result as a number of ${unit}.`); return; }
     if (!file && !link.trim()) { setError("Upload your attempt video or paste a YouTube / Vimeo link."); return; }
+    if (!mediaConsent) { setError("Please read the Media Use Disclaimer and tick the box to agree."); return; }
     setBusy(true);
     try {
       let evidenceUrl = link.trim();
@@ -51,6 +54,7 @@ export default function ChallengeSubmitForm({ challenge }) {
         thumbnailUrl: "pending_upload",
         paymentStatus: "pending_payment",
         openRecordId: challenge.id,
+        mediaConsent: true,
       };
       const response = await apiCall("/records", "POST", submissionData, user.token);
       navigate("/submission-checkout", { state: { submissionData: { ...submissionData, id: response?.id || "TEMP" } } });
@@ -95,8 +99,9 @@ export default function ChallengeSubmitForm({ challenge }) {
         <span style={label}>Notes for the adjudicator (optional)</span>
         <textarea style={{ ...input, minHeight: 80, resize: "vertical" }} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Equipment used, witnesses, timing method…" />
       </label>
+      <MediaDisclaimer checked={mediaConsent} onChange={(v) => { setMediaConsent(v); if (v) setError(""); }} />
       {error && <div role="alert" style={{ color: "#f87171", fontWeight: 700, fontSize: 13 }}>{error}</div>}
-      <button type="submit" disabled={busy} style={{ background: "#FF6A00", color: "white", border: "none", borderRadius: 100, padding: "16px 28px", fontSize: 14, fontWeight: 900, textTransform: "uppercase", cursor: busy ? "wait" : "pointer", display: "inline-flex", gap: 8, alignItems: "center", justifyContent: "center" }}>
+      <button type="submit" disabled={busy || !mediaConsent} style={{ opacity: mediaConsent ? 1 : 0.5, background: "#FF6A00", color: "white", border: "none", borderRadius: 100, padding: "16px 28px", fontSize: 14, fontWeight: 900, textTransform: "uppercase", cursor: busy ? "wait" : mediaConsent ? "pointer" : "not-allowed", display: "inline-flex", gap: 8, alignItems: "center", justifyContent: "center" }}>
         {busy ? <><Loader2 size={16} className="animate-spin" /> {progress !== null ? `Uploading ${Math.round(progress)}%` : "Submitting…"}</> : "Submit my attempt"}
       </button>
       <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 12, lineHeight: 1.6 }}>

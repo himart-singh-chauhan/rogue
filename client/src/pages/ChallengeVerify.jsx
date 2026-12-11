@@ -37,6 +37,7 @@ import PageTransition from "../components/PageTransition";
 import Navbar from "../components/Navbar";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import { API_URL, apiCall, uploadDirect, formatProductImage } from "../utils/api";
+import MediaDisclaimer from "../components/MediaDisclaimer";
 
 // Supabase free plan: 50 MB per file. Bigger footage should be submitted as a YouTube / Vimeo link.
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
@@ -67,6 +68,7 @@ const ChallengeVerify = () => {
 
 
   const [formData, setFormData] = useState({
+    mediaConsent: false, // Record Media Use Disclaimer: unticked until the member agrees (Curtis, Dec 10)
     fullName: "",
     athleteId: "",
     country: "UNITED STATES",
@@ -236,7 +238,8 @@ const ChallengeVerify = () => {
         unit: formData.unit,
         evidenceUrl: formData.youtubeLink || uploadedVideoUrl,
         thumbnailUrl: uploadedImageUrl !== "pending_upload" ? uploadedImageUrl : "pending_upload",
-        paymentStatus: 'pending_payment'
+        paymentStatus: 'pending_payment',
+        mediaConsent: formData.mediaConsent === true
       };
 
       const response = await apiCall('/records', 'POST', submissionData, user.token);
@@ -1566,25 +1569,26 @@ const ChallengeVerify = () => {
                             {validationError}
                           </div>
                         )}
+                        <MediaDisclaimer checked={formData.mediaConsent} onChange={(v) => setFormData({ ...formData, mediaConsent: v })} style={{ marginBottom: "32px", textAlign: "left" }} />
                         <button
                           onClick={nextStep}
-                          disabled={loading}
+                          disabled={loading || !formData.mediaConsent}
                           style={{
-                            background: loading ? "#333" : "#FF6A00",
-                            color: "white",
+                            background: loading || !formData.mediaConsent ? "#333" : "#FF6A00",
+                            color: formData.mediaConsent ? "white" : "rgba(255,255,255,0.4)",
                             border: "none",
                             borderRadius: "100px",
                             padding: "24px 64px",
                             fontSize: "18px",
                             fontWeight: "950",
                             textTransform: "uppercase",
-                            cursor: loading ? "not-allowed" : "pointer",
+                            cursor: loading || !formData.mediaConsent ? "not-allowed" : "pointer",
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
                             gap: "16px",
                             margin: "0 auto 24px",
-                            boxShadow: loading ? "none" : "0 20px 40px rgba(255,106,0,0.3)",
+                            boxShadow: loading || !formData.mediaConsent ? "none" : "0 20px 40px rgba(255,106,0,0.3)",
                             transition: "all 0.3s"
                           }}
                           onMouseEnter={e => !loading && (e.currentTarget.style.transform = "scale(1.02)")}

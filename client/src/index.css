@@ -2557,3 +2557,18 @@ select option:checked, select option:hover, select option:focus {
 
 /* ── Global Leaderboard: the 7-column table scrolls sideways inside its box on smaller screens (Points was cut off) ── */
 .glb-table > [style*="grid-template-columns"] { min-width: 1000px; }
+
+/* ── Local Leaderboard categories (Curtis, Dec 10): every category in a scrollable list with a search box;
+   phones get a dropdown instead of the long list ── */
+.llb-cat-select { display: none; }
+.llb-cat-list { scrollbar-width: thin; scrollbar-color: rgba(255,106,0,0.6) rgba(255,255,255,0.06); }
+.llb-cat-list::-webkit-scrollbar { width: 6px; }
+.llb-cat-list::-webkit-scrollbar-thumb { background: rgba(255,106,0,0.6); border-radius: 6px; }
+.llb-cat-list::-webkit-scrollbar-track { background: rgba(255,255,255,0.06); border-radius: 6px; }
+@media (max-width: 900px) {
+  .llb-grid { grid-template-columns: minmax(0, 1fr) !important; gap: 28px !important; }
+}
+@media (max-width: 768px) {
+  .llb-cat-select { display: block; }
+  .llb-cat-browse { display: none; }
+}
