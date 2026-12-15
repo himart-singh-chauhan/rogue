@@ -99,9 +99,18 @@ const billingPortal = async (req, res) => {
 };
 
 // @route GET /api/payments/config   (admin) — what is switched on, without revealing any key
+let stripeAccount = null; // which Stripe account the money goes to (does not change while the server runs)
 const getConfig = async (req, res) => {
+  if (!stripeAccount && stripeLib.stripeEnabled()) {
+    try {
+      const a = await stripeLib.getStripe().accounts.retrieve();
+      stripeAccount = { id: a.id, name: a.settings?.dashboard?.display_name || a.business_profile?.name || '' };
+    } catch (e) {
+      console.warn('[Stripe] could not read the account name:', e.message);
+    }
+  }
   res.json({
-    stripe: { enabled: stripeLib.stripeEnabled(), mode: stripeLib.stripeMode(), webhook: !!String(process.env.STRIPE_WEBHOOK_SECRET || '').trim() },
+    stripe: { enabled: stripeLib.stripeEnabled(), mode: stripeLib.stripeMode(), webhook: !!String(process.env.STRIPE_WEBHOOK_SECRET || '').trim(), account: stripeAccount },
     mux: { enabled: mux.muxEnabled(), signedPlayback: mux.signingEnabled(), webhook: !!String(process.env.MUX_WEBHOOK_SECRET || '').trim() },
   });
 };

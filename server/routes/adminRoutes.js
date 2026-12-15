@@ -20,6 +20,7 @@ const {
   deleteInquiry,
   getAllOrdersByAdmin,
   updateOrderShippingStatusByAdmin,
+  refundOrderByAdmin,
   deleteOrderByAdmin,
   getCustomerPurchaseHistoryByAdmin,
   getPaymentsLedger,
@@ -109,6 +110,7 @@ router.post('/products/:id/image', productImageUpload.single('productImage'), up
 // 📦 Shop Orders Operations
 router.get('/orders', getAllOrdersByAdmin);
 router.put('/orders/:id/shipping', updateOrderShippingStatusByAdmin);
+router.post('/orders/:id/refund', refundOrderByAdmin);
 router.delete('/orders/:id', deleteOrderByAdmin);
 router.get('/orders/customer/:email', getCustomerPurchaseHistoryByAdmin);
 

@@ -530,6 +530,44 @@ const Admin = () => {
 
   // Shop Orders State
   const [orderDetailModal, setOrderDetailModal] = useState({ isOpen: false, order: null });
+  // Order details popup: save the status first, then show it (the popup used to change the screen only).
+  const saveOrderStatus = async (orderId, changes, message) => {
+    try {
+      const updated = await apiCall(`/admin/orders/${orderId}/shipping`, 'PUT', changes, user.token);
+      showSavedOrder(updated);
+      showToast(message, "success");
+    } catch (err) {
+      showToast(`Not saved: ${err.message}`, "error");
+    }
+  };
+  const showSavedOrder = (updated) => {
+    const saved = {
+      shipping_status: updated.shipping_status, payment_status: updated.payment_status,
+      tracking_number: updated.tracking_number, carrier: updated.carrier,
+    };
+    setOrders(prev => prev.map(o => o.id === updated.id ? { ...o, ...saved } : o));
+    setOrderDetailModal(prev => (prev.order?.id === updated.id ? { ...prev, order: { ...prev.order, ...saved } } : prev));
+  };
+  // Sends the card payment back through Stripe; the server says whether real money moved.
+  const [refundingOrder, setRefundingOrder] = useState(null);
+  const refundOrder = (order) => {
+    showConfirm(
+      "Refund this order?",
+      `This sends $${Number(order.total || 0).toFixed(2)} back to ${order.customer_name || "the customer"} for order ${String(order.id).slice(0, 8).toUpperCase()}. It cannot be undone.`,
+      async () => {
+        setRefundingOrder(order.id);
+        try {
+          const r = await apiCall(`/admin/orders/${order.id}/refund`, 'POST', null, user.token);
+          showSavedOrder(r.order);
+          showToast(r.message, r.moneySent ? "success" : "info");
+        } catch (err) {
+          showToast(err.message, "error");
+        } finally {
+          setRefundingOrder(null);
+        }
+      }
+    );
+  };
   const [shopSearchInput, setShopSearchInput] = useState("");
   const [activeShopSearch, setActiveShopSearch] = useState("");
 
@@ -1052,7 +1090,9 @@ const Admin = () => {
   const handlePaymentStatusUpdate = (payment, newStatus) => {
     showConfirm(
       newStatus === 'refunded' ? "PROCESS REFUND?" : "UPDATE PAYMENT STATUS?",
-      `Are you sure you want to change the status of transaction ${payment.id} to ${newStatus.toUpperCase()}? This will update the primary records in real-time.`,
+      newStatus === 'refunded'
+        ? `Refund $${Number(payment.amount || 0).toFixed(2)} to ${payment.customerName} (${payment.id})? If it was paid by card, the money goes back to the card through Stripe. This cannot be undone.`
+        : `Are you sure you want to change the status of transaction ${payment.id} to ${newStatus.toUpperCase()}? This will update the primary records in real-time.`,
       async () => {
         try {
           setLoading(true);
@@ -1063,14 +1103,15 @@ const Admin = () => {
           }, user.token);
 
           if (response && response.success) {
-            alert(`Payment status successfully set to ${newStatus.toUpperCase()}!`);
+            if (response.message) showToast(response.message, "success");
+            else alert(`Payment status successfully set to ${newStatus.toUpperCase()}!`);
             fetchData();
           } else {
             alert("Failed to update payment status.");
           }
         } catch (err) {
           console.error("Error updating payment status:", err);
-          alert("Error: Database update failed.");
+          showToast(err.message || "Error: Database update failed.", "error");
         } finally {
           setLoading(false);
         }
@@ -3925,12 +3966,7 @@ const Admin = () => {
                             <div style={{ fontSize: "11px", fontWeight: "900", color: "#666", textTransform: "uppercase", marginBottom: "12px" }}>Payment Status</div>
                             <select
                               value={orderDetailModal.order.payment_status}
-                              onChange={async (e) => {
-                                const newStat = e.target.value;
-                                setOrderDetailModal(prev => ({ ...prev, order: { ...prev.order, payment_status: newStat }}));
-                                setOrders(prev => prev.map(o => o.id === orderDetailModal.order.id ? { ...o, payment_status: newStat } : o));
-                                showToast("Payment status updated", "success");
-                              }}
+                              onChange={(e) => saveOrderStatus(orderDetailModal.order.id, { paymentStatus: e.target.value }, "Payment status updated")}
                               style={{ width: "100%", background: "#111", border: "1px solid rgba(255,255,255,0.1)", borderRadius: "8px", padding: "12px", color: "white", fontWeight: "700", outline: "none" }}
                             >
                               <option value="pending">⏳ Pending</option>
@@ -3938,19 +3974,16 @@ const Admin = () => {
                               <option value="failed">❌ Failed</option>
                               <option value="refunded">↩️ Refunded</option>
                             </select>
-                            <div style={{ fontSize: "12px", color: "#888", marginTop: "12px" }}>Transaction ID: <span style={{ color: "white" }}>{orderDetailModal.order.transaction_id || 'N/A'}</span></div>
+                            <div style={{ fontSize: "12px", color: "#888", marginTop: "12px" }}>Stripe payment: {orderDetailModal.order.transaction_id
+                              ? <a data-testid="order-stripe-link" href={`https://dashboard.stripe.com/${orderDetailModal.order.transaction_test ? "test/" : ""}payments/${orderDetailModal.order.transaction_id}`} target="_blank" rel="noopener noreferrer" style={{ color: "#FF6A00", fontWeight: "700", overflowWrap: "anywhere" }}>{orderDetailModal.order.transaction_id} ↗</a>
+                              : <span style={{ color: "white" }}>none</span>}</div>
                           </div>
 
                           <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.05)", borderRadius: "16px", padding: "20px" }}>
                             <div style={{ fontSize: "11px", fontWeight: "900", color: "#666", textTransform: "uppercase", marginBottom: "12px" }}>Order Status</div>
                             <select
                               value={orderDetailModal.order.shipping_status}
-                              onChange={async (e) => {
-                                const newStat = e.target.value;
-                                setOrderDetailModal(prev => ({ ...prev, order: { ...prev.order, shipping_status: newStat }}));
-                                setOrders(prev => prev.map(o => o.id === orderDetailModal.order.id ? { ...o, shipping_status: newStat } : o));
-                                showToast("Order status updated", "success");
-                              }}
+                              onChange={(e) => saveOrderStatus(orderDetailModal.order.id, { shippingStatus: e.target.value }, "Order status updated")}
                               style={{ width: "100%", background: "#111", border: "1px solid rgba(255,255,255,0.1)", borderRadius: "8px", padding: "12px", color: "white", fontWeight: "700", outline: "none" }}
                             >
                               <option value="pending">⏳ Pending</option>
@@ -3959,7 +3992,7 @@ const Admin = () => {
                               <option value="delivered">✅ Delivered</option>
                               <option value="cancelled">❌ Cancelled</option>
                             </select>
-                            <div style={{ fontSize: "12px", color: "#888", marginTop: "12px" }}>Delivery Status: <span style={{ color: "white" }}>{orderDetailModal.order.shipping_status === 'delivered' ? 'Arrived' : 'In Transit'}</span></div>
+                            <div style={{ fontSize: "12px", color: "#888", marginTop: "12px" }}>Delivery Status: <span style={{ color: "white" }}>{{ pending: 'Not shipped yet', processing: 'Being prepared', shipped: 'In transit', delivered: 'Delivered', cancelled: 'Cancelled' }[orderDetailModal.order.shipping_status] || 'Not shipped yet'}</span></div>
                           </div>
                         </div>
 
@@ -4011,11 +4044,10 @@ const Admin = () => {
                               <label style={{ display: "block", fontSize: "11px", color: "#888", marginBottom: "8px", fontWeight: "700" }}>Tracking Number</label>
                               <div style={{ display: "flex", gap: "8px" }}>
                                 <input type="text" defaultValue={orderDetailModal.order.tracking_number || ""} placeholder="e.g. 1Z9999W99999999999" id="tracking-input" style={{ flex: 1, background: "rgba(0,0,0,0.5)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: "8px", padding: "10px 14px", color: "white", fontSize: "13px" }} />
-                                <button onClick={() => {
-                                  const val = document.getElementById('tracking-input').value;
-                                  setOrderDetailModal(prev => ({ ...prev, order: { ...prev.order, tracking_number: val }}));
-                                  showToast("Tracking updated", "success");
-                                }} style={{ background: "rgba(255,255,255,0.1)", border: "none", color: "white", padding: "0 16px", borderRadius: "8px", fontSize: "11px", fontWeight: "800", cursor: "pointer" }}>SAVE</button>
+                                <button onClick={() => saveOrderStatus(orderDetailModal.order.id, {
+                                  trackingNumber: document.getElementById('tracking-input').value,
+                                  carrier: document.getElementById('carrier-input').value,
+                                }, "Tracking saved")} style={{ background: "rgba(255,255,255,0.1)", border: "none", color: "white", padding: "0 16px", borderRadius: "8px", fontSize: "11px", fontWeight: "800", cursor: "pointer" }}>SAVE</button>
                               </div>
                               {orderDetailModal.order.tracking_number && (
                                 <a href={`https://parcelsapp.com/en/tracking/${orderDetailModal.order.tracking_number}`} target="_blank" rel="noopener noreferrer" style={{ display: "inline-block", marginTop: "12px", color: "#FF5500", fontSize: "12px", fontWeight: "800", textDecoration: "underline" }}>Track Package ↗</a>
@@ -4023,13 +4055,13 @@ const Admin = () => {
                             </div>
                             <div>
                               <label style={{ display: "block", fontSize: "11px", color: "#888", marginBottom: "8px", fontWeight: "700" }}>Shipping Carrier</label>
-                              <select defaultValue={orderDetailModal.order.carrier || "USPS"} style={{ width: "100%", background: "rgba(0,0,0,0.5)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: "8px", padding: "10px 14px", color: "white", fontSize: "13px", outline: "none" }}>
+                              <select id="carrier-input" defaultValue={orderDetailModal.order.carrier || "USPS"} style={{ width: "100%", background: "rgba(0,0,0,0.5)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: "8px", padding: "10px 14px", color: "white", fontSize: "13px", outline: "none" }}>
                                 <option value="USPS">USPS</option>
                                 <option value="UPS">UPS</option>
                                 <option value="FedEx">FedEx</option>
                                 <option value="DHL">DHL</option>
                               </select>
-                              <div style={{ fontSize: "11px", color: "#888", marginTop: "12px", fontWeight: "600" }}>Est. Delivery: {new Date(new Date(orderDetailModal.order.created_at).getTime() + 5*24*60*60*1000).toLocaleDateString()}</div>
+                              <div style={{ fontSize: "11px", color: "#888", marginTop: "12px", fontWeight: "600" }}>SAVE keeps the tracking number and the carrier.</div>
                             </div>
                           </div>
                         </div>
@@ -4115,9 +4147,18 @@ const Admin = () => {
 
                         {/* Quick Actions */}
                         <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                          <button onClick={() => { setOrderDetailModal(prev => ({...prev, order: {...prev.order, shipping_status: 'shipped'}})); showToast('Marked as shipped!', 'success'); }} style={{ background: "#22c55e", color: "black", border: "none", padding: "14px", borderRadius: "8px", fontSize: "13px", fontWeight: "900", cursor: "pointer" }}>MARK AS SHIPPED</button>
+                          <button onClick={() => saveOrderStatus(orderDetailModal.order.id, { shippingStatus: 'shipped' }, 'Marked as shipped!')} style={{ background: "#22c55e", color: "black", border: "none", padding: "14px", borderRadius: "8px", fontSize: "13px", fontWeight: "900", cursor: "pointer" }}>MARK AS SHIPPED</button>
                           <button onClick={() => { window.location.href = `mailto:${orderDetailModal.order.customer_email}`; }} style={{ background: "transparent", color: "white", border: "1px solid rgba(255,255,255,0.2)", padding: "14px", borderRadius: "8px", fontSize: "13px", fontWeight: "900", cursor: "pointer" }}>CONTACT CUSTOMER</button>
-                          <button onClick={() => { if(window.confirm('Are you sure you want to refund this order?')) showToast('Refund initiated', 'info'); }} style={{ background: "rgba(239, 68, 68, 0.1)", color: "#ef4444", border: "1px solid rgba(239, 68, 68, 0.2)", padding: "14px", borderRadius: "8px", fontSize: "13px", fontWeight: "900", cursor: "pointer", marginTop: "10px" }}>REFUND ORDER</button>
+                          {(() => {
+                            const o = orderDetailModal.order;
+                            const busy = refundingOrder === o.id;
+                            const off = busy || o.payment_status !== 'paid';
+                            return (
+                              <button disabled={off} onClick={() => refundOrder(o)} style={{ background: "rgba(239, 68, 68, 0.1)", color: "#ef4444", border: "1px solid rgba(239, 68, 68, 0.2)", padding: "14px", borderRadius: "8px", fontSize: "13px", fontWeight: "900", cursor: off ? "not-allowed" : "pointer", opacity: off ? 0.5 : 1, marginTop: "10px" }}>
+                                {busy ? "REFUNDING…" : o.payment_status === 'refunded' ? "REFUNDED" : "REFUND ORDER"}
+                              </button>
+                            );
+                          })()}
                         </div>
 
                       </div>
@@ -10160,7 +10201,7 @@ const Admin = () => {
           borderRadius: "16px",
           padding: "16px 24px",
           color: "white",
-          zIndex: 3000,
+          zIndex: 10100,
           display: "flex",
           alignItems: "center",
           gap: "12px",
@@ -10176,7 +10217,7 @@ const Admin = () => {
 
       {/* Generic Custom Confirm Modal */}
       {confirmModal.isOpen && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.85)", backdropFilter: "blur(8px)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 2500, padding: "20px" }}>
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.85)", backdropFilter: "blur(8px)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 10050, padding: "20px" }}>
           <div style={{ background: "#0c0c0e", border: "1px solid rgba(255, 255, 255, 0.1)", width: "100%", maxWidth: "480px", borderRadius: "20px", padding: "32px", animation: "modalFadeIn 0.3s ease-out" }}>
             <h3 style={{ fontSize: "18px", fontWeight: "950", margin: "0 0 16px 0", color: "white", textTransform: "uppercase", display: "flex", alignItems: "center", gap: "10px" }}>
               <AlertTriangle size={22} color="#ffcc00" />

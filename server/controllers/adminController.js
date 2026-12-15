@@ -3,6 +3,7 @@ const { syncRecordAward } = require('../utils/rankings');
 const { syncOrderRewards } = require('../utils/rewards');
 const { tierConfigFor, endDateFor } = require('./membershipController');
 const { thumbnailFor } = require('../utils/youtubeIntegration');
+const refunds = require('../utils/refunds');
 
 // ==========================================
 // 👥 USERS MANAGEMENT
@@ -509,11 +510,32 @@ const getAllOrdersByAdmin = async (req, res) => {
     // one query: orders with their items (including the buyer's notes)
     const { data: orders, error: ordersError } = await supabase
       .from('orders')
-      .select('*, items:order_items(*)')
+      .select('*, items:order_items(*), member:users(phone, member_number)')
       .order('created_at', { ascending: false });
 
     if (ordersError) throw ordersError;
-    res.json((orders || []).map((o) => ({ ...o, items: o.items || [] })));
+
+    // The Stripe payment behind each order, so it can be found in Stripe by its id
+    const { data: pays, error: paysError } = await supabase
+      .from('payments')
+      .select('reference_id, stripe_payment_intent_id, stripe_session_id, status, amount, amount_refunded, paid_at')
+      .eq('kind', 'shop')
+      .not('stripe_payment_intent_id', 'is', null)
+      .order('created_at', { ascending: true });
+    if (paysError) console.error('Orders: payments lookup failed:', paysError.message);
+    const payOf = Object.fromEntries((pays || []).map((p) => [String(p.reference_id), p]));
+
+    res.json((orders || []).map(({ member, ...o }) => {
+      const p = payOf[String(o.id)];
+      return {
+        ...o,
+        items: o.items || [],
+        customer_phone: member?.phone || null,
+        member_number: member?.member_number || null,
+        transaction_id: p?.stripe_payment_intent_id || null,
+        transaction_test: String(p?.stripe_session_id || '').startsWith('cs_test_'),
+      };
+    }));
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -523,11 +545,20 @@ const getAllOrdersByAdmin = async (req, res) => {
 // @route   PUT /api/admin/orders/:id/shipping
 // @access  Private/Admin
 const updateOrderShippingStatusByAdmin = async (req, res) => {
-  const { shippingStatus, paymentStatus } = req.body;
+  const { shippingStatus, paymentStatus, trackingNumber, carrier } = req.body;
   try {
+    // "Refunded" must mean the money went back: card payments go through the Refund button.
+    if (paymentStatus === 'refunded') {
+      const card = await refunds.cardPaymentFor('shop', req.params.id);
+      if (card && !refunds.isSandbox(card)) {
+        return res.status(400).json({ message: 'This order was paid by card. Use REFUND ORDER in the order details to send the money back.' });
+      }
+    }
     const updateData = { updated_at: new Date() };
     if (shippingStatus) updateData.shipping_status = shippingStatus;
     if (paymentStatus) updateData.payment_status = paymentStatus;
+    if (trackingNumber !== undefined) updateData.tracking_number = String(trackingNumber || '').trim().slice(0, 100) || null;
+    if (carrier !== undefined) updateData.carrier = String(carrier || '').trim().slice(0, 40) || null;
 
     const { data: updatedOrder, error } = await supabase
       .from('orders')
@@ -536,11 +567,61 @@ const updateOrderShippingStatusByAdmin = async (req, res) => {
       .select()
       .single();
 
+    if (error && /tracking_number|carrier/.test(error.message || '')) {
+      return res.status(503).json({ message: 'Tracking numbers need the 2026-12-15 database update first.' });
+    }
     if (error) throw error;
     await syncOrderRewards(updatedOrder.id); // refunded / cancelled orders lose their purchase points
     res.json(updatedOrder);
   } catch (error) {
     res.status(400).json({ message: error.message });
+  }
+};
+
+// @desc    Refund a shop order: sends the card payment back through Stripe
+// @route   POST /api/admin/orders/:id/refund
+// @access  Private/Admin
+const refundOrder = async (orderId, adminId) => {
+  const { data: order, error } = await supabase.from('orders').select('*').eq('id', orderId).maybeSingle();
+  if (error) throw error;
+  if (!order) throw refunds.problem(404, 'Order not found');
+  if (order.payment_status === 'refunded') throw refunds.problem(400, 'This order is already refunded.');
+
+  const card = await refunds.cardPaymentFor('shop', order.id);
+  if (!card && order.payment_status !== 'paid') throw refunds.problem(400, 'This order has not been paid, so there is nothing to refund.');
+  const real = card && !refunds.isSandbox(card);
+  const amount = card ? refunds.moneyText(card) : null;
+  if (real) await refunds.refundCardPayment(card, adminId);
+
+  // Normally done already by the Stripe step above; this covers orders without a (real) card payment.
+  const { data: updated, error: saveError } = await supabase
+    .from('orders')
+    .update({ payment_status: 'refunded', updated_at: new Date() })
+    .eq('id', order.id)
+    .select()
+    .single();
+  if (saveError) {
+    if (!real) throw saveError;
+    console.error('[Refund] order not marked refunded:', saveError.message); // the Stripe webhook will do it
+  }
+  await syncOrderRewards(order.id);
+  return {
+    order: updated || { ...order, payment_status: 'refunded' },
+    moneySent: !!real,
+    message: real
+      ? `${amount} is being refunded to the customer's card. It usually shows in 5 to 10 business days.`
+      : card
+        ? 'Marked as refunded. This was a sandbox test payment, so there was no real money to send back.'
+        : 'Marked as refunded. No card payment was found for this order, so no money was sent.',
+  };
+};
+
+const refundOrderByAdmin = async (req, res) => {
+  try {
+    res.json(await refundOrder(req.params.id, req.user.id));
+  } catch (error) {
+    if (!error.status) console.error('refundOrderByAdmin:', error.message);
+    res.status(error.status || 500).json({ message: error.status ? error.message : 'Could not refund this order. Please check it in Stripe before trying again.' });
   }
 };
 
@@ -819,6 +900,39 @@ const updatePaymentStatus = async (req, res) => {
   }
 
   try {
+    // Refunds: send card payments back through Stripe instead of only changing the label.
+    if (status === 'refunded') {
+      if (paymentType === 'shop') {
+        const r = await refundOrder(referenceId, req.user.id);
+        return res.json({ success: true, data: r.order, message: r.message });
+      }
+      if (paymentType === 'submission' || paymentType === 'challenge') {
+        const { data: meta, error: metaError } = await supabase.from('record_meta').select('*').eq('id', referenceId).maybeSingle();
+        if (metaError) throw metaError;
+        if (!meta) return res.status(404).json({ message: 'Submission not found' });
+        const card = await refunds.cardPaymentFor('submission', meta.record_id);
+        if (card && !refunds.isSandbox(card)) {
+          const amount = refunds.moneyText(card);
+          await refunds.refundCardPayment(card, req.user.id);
+          return res.json({ success: true, data: meta, message: `${amount} is being refunded to the member's card. It usually shows in 5 to 10 business days.` });
+        }
+      }
+      if (paymentType === 'membership') {
+        const card = await refunds.cardPaymentFor('membership', referenceId);
+        if (card && !refunds.isSandbox(card)) {
+          return res.status(400).json({ message: `Please refund this membership in Stripe (payment ${card.stripe_payment_intent_id}), and cancel the subscription there too if it renews. This page updates by itself.` });
+        }
+      }
+      if (paymentType === 'ticket') {
+        const { data: ticket, error: ticketError } = await supabase.from('tickets').select('order_id').eq('id', referenceId).maybeSingle();
+        if (ticketError) throw ticketError;
+        const card = ticket?.order_id ? await refunds.cardPaymentFor('shop', ticket.order_id) : null;
+        if (card && !refunds.isSandbox(card)) {
+          return res.status(400).json({ message: `This ticket was paid by card in order ${String(ticket.order_id).slice(0, 8).toUpperCase()}. Refund that order to send the money back; the ticket is cancelled with it.` });
+        }
+      }
+    }
+
     if (paymentType === 'shop') {
       const { data, error } = await supabase
         .from('orders')
@@ -942,7 +1056,7 @@ const updatePaymentStatus = async (req, res) => {
 
     res.status(400).json({ message: 'Invalid paymentType' });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    res.status(err.status || 500).json({ message: err.message });
   }
 };
 
@@ -1477,6 +1591,7 @@ module.exports = {
   // Shop Orders
   getAllOrdersByAdmin,
   updateOrderShippingStatusByAdmin,
+  refundOrderByAdmin,
   deleteOrderByAdmin,
   getCustomerPurchaseHistoryByAdmin,
   // Dynamic Payments Oversight

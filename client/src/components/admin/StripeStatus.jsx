@@ -47,6 +47,11 @@ export default function StripeStatus() {
         <span style={{ color: s.webhook ? "#aaa" : "#ef4444", fontSize: 13 }}>
           {s.webhook ? "Webhook connected (payments and refunds update here automatically)" : "Webhook secret missing: payments will not update here"}
         </span>
+        {s.account?.id && (
+          <span data-testid="stripe-account" style={{ color: "#aaa", fontSize: 13, flexBasis: "100%", overflowWrap: "anywhere" }}>
+            Payments go to the Stripe account <strong style={{ color: "white" }}>{s.account.name || "(no name)"}</strong> ({s.account.id})
+          </span>
+        )}
       </div>
       {cfg.mux && <MuxLine m={cfg.mux} />}
     </div>
