@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   ShieldAlert, Trophy, X, Eye, Calendar,
@@ -324,6 +325,12 @@ const Admin = () => {
   // Adjudicator Action Modals
   const [activeAdjudicatorModal, setActiveAdjudicatorModal] = useState(null); // 'assign', 'records', 'history', 'cert', 'message'
   const [adjudicatorActionTarget, setAdjudicatorActionTarget] = useState(null);
+  // The ⋮ menu is drawn on top of the page (not inside the scrolling table, which used to hide it)
+  const [adjMenu, setAdjMenu] = useState(null); // { judge, top, right }
+  const [assignPick, setAssignPick] = useState("");
+  const [certCategories, setCertCategories] = useState([]); // all top-level record categories
+  const [certPick, setCertPick] = useState([]);
+  const [adjBusy, setAdjBusy] = useState(false);
   const [adjudicatorMessageText, setAdjudicatorMessageText] = useState("");
   const [adjudicatorMessageSubject, setAdjudicatorMessageSubject] = useState("");
 
@@ -675,26 +682,34 @@ const Admin = () => {
   };
 
   const handleExportAdjudicatorStats = (judge) => {
+    const st = judge.stats || {};
+    const decided = (st.verified || 0) + (st.rejected || 0);
     const headers = ["Metric", "Value"];
     const rows = [
       ["Adjudicator Name", judge.name || "N/A"],
       ["Email", judge.email || "N/A"],
-      ["Assigned Cases", judge.assignedCases || Math.floor(Math.random() * 50)],
-      ["Completed Reviews", judge.completedReviews || Math.floor(Math.random() * 40)],
-      ["Average Review Time (hrs)", "24.5"],
-      ["Approval Rate (%)", "78%"],
+      ["Member #", judge.member_number || "N/A"],
+      ["Account Status", judge.account_status || "active"],
+      ["Certified Categories", (judge.adjudicator_categories || []).join("; ") || "None"],
+      ["Cases Assigned (all time)", st.assigned || 0],
+      ["Waiting for Review", st.pending || 0],
+      ["Completed Reviews", st.completed || 0],
+      ["Recommended Verify", st.verified || 0],
+      ["Recommended Reject", st.rejected || 0],
+      ["Verify Rate", decided ? `${Math.round(((st.verified || 0) / decided) * 100)}%` : "N/A"],
+      ["Average Review Time", st.averageSpeed || "N/A"],
+      ["Exported", new Date().toLocaleString()],
     ];
 
-    let csvContent = "data:text/csv;charset=utf-8,"
-      + [headers.join(","), ...rows.map(e => e.map(val => `"${String(val).replace(/"/g, '""')}"`).join(","))].join("\\n");
-
-    const encodedUri = encodeURI(csvContent);
+    const csv = [headers.join(","), ...rows.map(e => e.map(val => `"${String(val).replace(/"/g, '""')}"`).join(","))].join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `adjudicator_stats_${(judge.name || "judge").replace(/\\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.csv`);
+    link.href = url;
+    link.download = `adjudicator_stats_${(judge.name || "judge").replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   // Unified Data Query Orchestrator
@@ -2030,17 +2045,144 @@ const Admin = () => {
     }
   };
 
-  const handleRevokeJudge = async (judge) => {
-    if (!window.confirm(`Are you sure you want to revoke Adjudicator credentials for ${judge.name}? This will return them to an Athlete account.`)) return;
+  // ⋮ menu: open next to the button, close on outside click, scroll or Escape
+  const openAdjMenu = (e, judge) => {
+    e.stopPropagation();
+    if (adjMenu?.judge.id === judge.id) return setAdjMenu(null);
+    const r = e.currentTarget.getBoundingClientRect();
+    const menuHeight = 430;
+    const below = r.bottom + 6 + menuHeight <= window.innerHeight;
+    setAdjMenu({ judge, right: Math.max(8, window.innerWidth - r.right), top: below ? r.bottom + 6 : Math.max(8, r.top - 6 - menuHeight) });
+  };
+  useEffect(() => {
+    if (!adjMenu) return;
+    const close = (e) => { if (!e.target.closest?.('[data-adj-menu]')) setAdjMenu(null); };
+    const esc = (e) => { if (e.key === 'Escape') setAdjMenu(null); };
+    const gone = () => setAdjMenu(null);
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', esc);
+    window.addEventListener('scroll', gone, true);
+    window.addEventListener('resize', gone);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', esc);
+      window.removeEventListener('scroll', gone, true);
+      window.removeEventListener('resize', gone);
+    };
+  }, [adjMenu]);
+
+  const openAdjudicatorAction = async (judge, kind) => {
+    setAdjMenu(null);
+    setAdjudicatorActionTarget(judge);
+    setAssignPick("");
+    if (kind === 'message') { setAdjudicatorMessageSubject(""); setAdjudicatorMessageText(""); }
+    if (kind === 'cert') {
+      setCertPick(judge.adjudicator_categories || []);
+      try {
+        const d = await apiCall("/categories", "GET", null, user.token);
+        const flat = d.flat || d.categories || [];
+        setCertCategories(flat.filter(c => !c.parent && c.active !== false).map(c => c.name));
+      } catch (err) {
+        showToast(`Could not load categories: ${err.message}`, "error");
+      }
+    }
+    setActiveAdjudicatorModal(kind);
+  };
+
+  const judgeRecords = (judge) => (records || []).filter(r => r.assigned_judge_id === judge?.id);
+  const unassignedPending = () => (records || []).filter(r => r.status === 'pending' && !r.assigned_judge_id);
+
+  const handleAssignCase = async () => {
+    const judge = adjudicatorActionTarget;
+    if (!assignPick) return showToast("Choose a record to assign first.", "error");
+    setAdjBusy(true);
     try {
-      const payload = { ...judge, role: 'athlete' };
-      await apiCall(`/admin/users/${judge.id}`, "PUT", payload, user.token);
-      alert(`Revoked Adjudicator credentials for ${judge.name}.`);
+      await apiCall(`/admin/records/${assignPick}/assign`, "PUT", { judgeId: judge.id }, user.token);
+      showToast(`Assigned to ${judge.name}.`, "success");
+      setActiveAdjudicatorModal(null);
       fetchData();
     } catch (err) {
-      console.error("Admin action failed:", err);
-      alert(`Action failed: ${err.message}`);
+      showToast(`Not assigned: ${err.message}`, "error");
+    } finally {
+      setAdjBusy(false);
     }
+  };
+
+  const handleUnassignCase = (rec) => {
+    showConfirm("Unassign this record?", `"${rec.title}" goes back to the unassigned queue.`, async () => {
+      try {
+        await apiCall(`/admin/records/${rec.id}/assign`, "PUT", { judgeId: null }, user.token);
+        showToast("Record unassigned.", "success");
+        fetchData();
+      } catch (err) {
+        showToast(`Not changed: ${err.message}`, "error");
+      }
+    });
+  };
+
+  const handleSaveCertifications = async () => {
+    const judge = adjudicatorActionTarget;
+    setAdjBusy(true);
+    try {
+      const saved = await apiCall(`/admin/judges/${judge.id}/categories`, "PUT", { categories: certPick }, user.token);
+      setJudges(prev => prev.map(j => j.id === judge.id ? { ...j, adjudicator_categories: saved.adjudicator_categories } : j));
+      showToast("Certifications saved.", "success");
+      setActiveAdjudicatorModal(null);
+    } catch (err) {
+      showToast(`Not saved: ${err.message}`, "error");
+    } finally {
+      setAdjBusy(false);
+    }
+  };
+
+  const handleMessageAdjudicator = async () => {
+    const judge = adjudicatorActionTarget;
+    if (!adjudicatorMessageText.trim()) return showToast("Please write a message first.", "error");
+    setAdjBusy(true);
+    try {
+      await apiCall("/admin/messages", "POST", {
+        to: "user",
+        receiverId: judge.id,
+        subject: adjudicatorMessageSubject.trim() || "Message from the AMPEX team",
+        body: adjudicatorMessageText.trim(),
+      }, user.token);
+      showToast(`Message sent to ${judge.name}. It is in their Profile → Messages.`, "success");
+      setActiveAdjudicatorModal(null);
+    } catch (err) {
+      showToast(`Not sent: ${err.message}`, "error");
+    } finally {
+      setAdjBusy(false);
+    }
+  };
+
+  const handleSuspendJudge = (judge) => {
+    const suspended = ['suspended', 'banned'].includes(judge.account_status);
+    showConfirm(
+      suspended ? "Reactivate this adjudicator?" : "Suspend this adjudicator?",
+      suspended ? `${judge.name} will be able to log in and review records again.` : `${judge.name} will not be able to log in until you reactivate them.`,
+      async () => {
+        try {
+          await apiCall(`/admin/users/${judge.id}`, "PUT", { account_status: suspended ? 'active' : 'suspended' }, user.token);
+          showToast(suspended ? `${judge.name} is active again.` : `${judge.name} is suspended.`, "success");
+          fetchData();
+        } catch (err) {
+          showToast(`Not changed: ${err.message}`, "error");
+        }
+      }
+    );
+  };
+
+  const handleRevokeJudge = async (judge) => {
+    showConfirm("Revoke adjudicator access?", `${judge.name} goes back to a normal athlete account and leaves this list.`, async () => {
+      try {
+        await apiCall(`/admin/users/${judge.id}`, "PUT", { role: 'athlete' }, user.token);
+        showToast(`Revoked adjudicator access for ${judge.name}.`, "success");
+        fetchData();
+      } catch (err) {
+        console.error("Admin action failed:", err);
+        showToast(`Action failed: ${err.message}`, "error");
+      }
+    });
   };
 
   const handleSaveJudgeNotes = async () => {
@@ -4844,7 +4986,7 @@ const Admin = () => {
                             const matchesStatus = s === "all" || (s === "active" && status === "active") || (s === "inactive" && status === "inactive") || (s === "suspended" && ['suspended', 'banned'].includes(status));
 
                             const c = judgesFilterCert;
-                            const cert = j.certificationLevel || 'certified'; // Mock field for now
+                            const cert = (j.adjudicator_categories || []).length ? 'certified' : 'pending';
                             const matchesCert = c === "all" || (c === "certified" && cert === "certified") || (c === "pending" && cert === "pending");
 
                             const stats = j.stats || { assigned: 0, pending: 0, completed: 0, verified: 0, rejected: 0, averageSpeed: "1.2 days" };
@@ -4894,6 +5036,10 @@ const Admin = () => {
                                   <div style={{ display: "flex", alignItems: "center", gap: "6px", color: "white", fontWeight: "800", fontSize: "13px" }}>
                                     <Clock size={14} color="#FF5500" /> {stats.averageSpeed}
                                   </div>
+                                  <div data-testid="adj-certs" style={{ color: (judge.adjudicator_categories || []).length ? "#22c55e" : "#888", fontSize: "11px", fontWeight: "800", marginTop: "6px" }}>
+                                    {(judge.adjudicator_categories || []).length ? `Certified: ${judge.adjudicator_categories.join(", ")}` : "No categories yet"}
+                                    {['suspended', 'banned'].includes(judge.account_status) && <span style={{ color: "#f59e0b", marginLeft: "8px" }}>SUSPENDED</span>}
+                                  </div>
                                 </td>
                                 <td style={{ padding: "20px 24px", minWidth: "160px" }}>
                                   <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
@@ -4913,28 +5059,9 @@ const Admin = () => {
                                   </div>
                                 </td>
                                 <td style={{ padding: "20px 24px", textAlign: "right", position: "relative" }}>
-                                  <button onClick={(e) => {
-                                    const el = document.getElementById(`adj-actions-${judge.id}`);
-                                    const allDropdowns = document.querySelectorAll('[id^="adj-actions-"]');
-                                    allDropdowns.forEach(d => { if (d.id !== `adj-actions-${judge.id}`) d.style.display = 'none'; });
-                                    el.style.display = el.style.display === 'none' ? 'block' : 'none';
-                                  }} style={{ background: "transparent", border: "none", color: "#888", cursor: "pointer", padding: "4px" }}>
-                                    <MoreVertical size={16} />
+                                  <button type="button" data-adj-menu aria-label={`Actions for ${judge.name}`} aria-haspopup="menu" aria-expanded={adjMenu?.judge.id === judge.id} onClick={(e) => openAdjMenu(e, judge)} style={{ background: adjMenu?.judge.id === judge.id ? "rgba(255,85,0,0.12)" : "transparent", border: "1px solid rgba(255,255,255,0.08)", borderRadius: "8px", color: "#ccc", cursor: "pointer", padding: "8px", display: "inline-flex" }}>
+                                    <MoreVertical size={18} />
                                   </button>
-                                  <div id={`adj-actions-${judge.id}`} style={{ display: 'none', position: 'absolute', right: "24px", top: '100%', background: '#000', border: '1px solid rgba(255, 255, 255, 0.1)', borderRadius: '8px', padding: '4px', zIndex: 10, width: '190px', textAlign: 'left' }}>
-                                     <button type="button" className="admin-dropdown-action-btn" onClick={(e) => { e.preventDefault(); document.getElementById(`adj-actions-${judge.id}`).style.display='none'; openModal('viewAdjudicatorProfile', judge); }}>View Profile</button>
-                                     <button type="button" className="admin-dropdown-action-btn" onClick={(e) => { e.preventDefault(); document.getElementById(`adj-actions-${judge.id}`).style.display='none'; openModal('edit', judge); }}>Edit Adjudicator</button>
-                                     <button type="button" className="admin-dropdown-action-btn" onClick={(e) => { e.preventDefault(); document.getElementById(`adj-actions-${judge.id}`).style.display='none'; setAdjudicatorActionTarget(judge); setActiveAdjudicatorModal('assign'); }}>Assign Case</button>
-                                     <button type="button" className="admin-dropdown-action-btn" onClick={(e) => { e.preventDefault(); document.getElementById(`adj-actions-${judge.id}`).style.display='none'; setAdjudicatorActionTarget(judge); setActiveAdjudicatorModal('records'); }}>View Assigned Records</button>
-                                     <button type="button" className="admin-dropdown-action-btn" onClick={(e) => { e.preventDefault(); document.getElementById(`adj-actions-${judge.id}`).style.display='none'; setAdjudicatorActionTarget(judge); setActiveAdjudicatorModal('history'); }}>View Review History</button>
-                                     <button type="button" className="admin-dropdown-action-btn" onClick={(e) => { e.preventDefault(); document.getElementById(`adj-actions-${judge.id}`).style.display='none'; setAdjudicatorActionTarget(judge); setActiveAdjudicatorModal('cert'); }}>Certification Status</button>
-                                     <button type="button" className="admin-dropdown-action-btn" onClick={(e) => { e.preventDefault(); document.getElementById(`adj-actions-${judge.id}`).style.display='none'; handleUserActionConfirm(judge, 'suspend'); }} style={{ color: '#f59e0b' }}>Suspend/Deactivate</button>
-                                     <button type="button" className="admin-dropdown-action-btn" onClick={(e) => { e.preventDefault(); document.getElementById(`adj-actions-${judge.id}`).style.display='none'; setAdjudicatorActionTarget(judge); setAdjudicatorMessageSubject(""); setAdjudicatorMessageText(""); setActiveAdjudicatorModal('message'); }}>Message Adjudicator</button>
-                                     <button type="button" className="admin-dropdown-action-btn" onClick={(e) => { e.preventDefault(); document.getElementById(`adj-actions-${judge.id}`).style.display='none'; handleExportAdjudicatorStats(judge); }}>Export Stats</button>
-                                     <div style={{ width: "100%", height: "1px", background: "rgba(255,255,255,0.1)", margin: "4px 0" }}></div>
-                                     <button type="button" className="admin-dropdown-action-btn" onClick={(e) => { e.preventDefault(); document.getElementById(`adj-actions-${judge.id}`).style.display='none'; setSelectedJudgeForNotes(judge); setJudgeNotesText(judge.admin_notes || ""); setIsJudgeNotesModalOpen(true); }}>Oversight Notes</button>
-                                     <button type="button" className="admin-dropdown-action-btn" onClick={(e) => { e.preventDefault(); document.getElementById(`adj-actions-${judge.id}`).style.display='none'; handleRevokeJudge(judge); }} style={{ color: '#ef4444' }}>Revoke Access</button>
-                                  </div>
                                 </td>
                               </tr>
                             );
@@ -10407,6 +10534,29 @@ const Admin = () => {
         </div>
       )}
 
+      {/* ADJUDICATOR ⋮ MENU (on top of the page so the table cannot hide it) */}
+      {adjMenu && createPortal(
+        <div data-adj-menu role="menu" style={{ position: "fixed", top: adjMenu.top, right: adjMenu.right, zIndex: 1900, background: "#000", border: "1px solid rgba(255,255,255,0.12)", borderRadius: "10px", padding: "4px", width: "210px", boxShadow: "0 18px 40px rgba(0,0,0,0.6)" }}>
+          {[
+            ["View Profile", () => { setAdjMenu(null); openModal('viewAdjudicatorProfile', adjMenu.judge); }],
+            ["Edit Adjudicator", () => { setAdjMenu(null); openModal('edit', adjMenu.judge); }],
+            ["Assign Case", () => openAdjudicatorAction(adjMenu.judge, 'assign')],
+            ["View Assigned Records", () => openAdjudicatorAction(adjMenu.judge, 'records')],
+            ["View Review History", () => openAdjudicatorAction(adjMenu.judge, 'history')],
+            ["Certification Status", () => openAdjudicatorAction(adjMenu.judge, 'cert')],
+            ["Message Adjudicator", () => openAdjudicatorAction(adjMenu.judge, 'message')],
+            ["Export Stats", () => { setAdjMenu(null); handleExportAdjudicatorStats(adjMenu.judge); showToast("Stats downloaded.", "success"); }],
+            null,
+            ["Oversight Notes", () => { setAdjMenu(null); setSelectedJudgeForNotes(adjMenu.judge); setJudgeNotesText(adjMenu.judge.admin_notes || ""); setIsJudgeNotesModalOpen(true); }],
+            [['suspended', 'banned'].includes(adjMenu.judge.account_status) ? "Reactivate" : "Suspend/Deactivate", () => { setAdjMenu(null); handleSuspendJudge(adjMenu.judge); }, '#f59e0b'],
+            ["Revoke Access", () => { setAdjMenu(null); handleRevokeJudge(adjMenu.judge); }, '#ef4444'],
+          ].map((it, i) => it
+            ? <button key={it[0]} type="button" role="menuitem" className="admin-dropdown-action-btn" onClick={it[1]} style={it[2] ? { color: it[2] } : undefined}>{it[0]}</button>
+            : <div key={`sep${i}`} style={{ height: "1px", background: "rgba(255,255,255,0.1)", margin: "4px 0" }} />)}
+        </div>,
+        document.body
+      )}
+
       {/* ADJUDICATOR ACTION MODALS */}
       {activeAdjudicatorModal && adjudicatorActionTarget && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.85)", backdropFilter: "blur(8px)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 2000, padding: "20px" }}>
@@ -10428,71 +10578,112 @@ const Admin = () => {
 
               {activeAdjudicatorModal === 'assign' && (
                 <>
-                  <p style={{ color: "#aaa", fontSize: "13px" }}>Select a pending case to assign to {adjudicatorActionTarget.name}.</p>
-                  <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.05)", borderRadius: "12px", padding: "16px", textAlign: "center", color: "#888", fontSize: "13px" }}>
-                    Mock Data: No pending unassigned cases available at the moment.
-                  </div>
-                  <button onClick={() => { alert("Mock: Case Assigned!"); setActiveAdjudicatorModal(null); }} style={{ marginTop: "16px", background: "#FF5500", color: "white", padding: "12px", borderRadius: "8px", border: "none", fontWeight: "800", cursor: "pointer" }}>CONFIRM ASSIGNMENT</button>
+                  <p style={{ color: "#aaa", fontSize: "13px" }}>Choose a record waiting for review to assign to {adjudicatorActionTarget.name}.</p>
+                  {unassignedPending().length === 0 ? (
+                    <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.05)", borderRadius: "12px", padding: "16px", textAlign: "center", color: "#888", fontSize: "13px" }}>
+                      There are no unassigned records waiting for review right now.
+                    </div>
+                  ) : (
+                    <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                      {unassignedPending().map(rec => {
+                        const certified = (adjudicatorActionTarget.adjudicator_categories || []).map(c => c.toLowerCase());
+                        const outside = certified.length > 0 && !certified.includes(String(rec.category || "").toLowerCase());
+                        return (
+                          <label key={rec.id} style={{ display: "flex", gap: "12px", alignItems: "center", background: assignPick === rec.id ? "rgba(255,85,0,0.08)" : "rgba(255,255,255,0.03)", padding: "14px 16px", borderRadius: "8px", border: `1px solid ${assignPick === rec.id ? "rgba(255,85,0,0.4)" : "rgba(255,255,255,0.05)"}`, cursor: "pointer" }}>
+                            <input type="radio" name="assign-record" checked={assignPick === rec.id} onChange={() => setAssignPick(rec.id)} />
+                            <span style={{ flex: 1 }}>
+                              <span style={{ display: "block", color: "white", fontWeight: "800", fontSize: "13px" }}>{rec.title}</span>
+                              <span style={{ color: "#888", fontSize: "11px" }}>{rec.category || "No category"} · {rec.user?.name || "Unknown athlete"} · submitted {new Date(rec.created_at).toLocaleDateString()}</span>
+                              {outside && <span style={{ display: "block", color: "#f59e0b", fontSize: "11px", marginTop: "2px" }}>Not one of this adjudicator's certified categories</span>}
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <button disabled={adjBusy || !assignPick} onClick={handleAssignCase} style={{ marginTop: "16px", background: "#FF5500", color: "white", padding: "12px", borderRadius: "8px", border: "none", fontWeight: "800", cursor: adjBusy || !assignPick ? "not-allowed" : "pointer", opacity: adjBusy || !assignPick ? 0.5 : 1 }}>{adjBusy ? "ASSIGNING…" : "CONFIRM ASSIGNMENT"}</button>
                 </>
               )}
 
               {activeAdjudicatorModal === 'records' && (
                 <>
-                  <p style={{ color: "#aaa", fontSize: "13px" }}>Current active records assigned to {adjudicatorActionTarget.name}.</p>
+                  <p style={{ color: "#aaa", fontSize: "13px" }}>Records assigned to {adjudicatorActionTarget.name} that are still waiting for a final decision.</p>
                   <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                    {[1, 2].map(i => (
-                      <div key={i} style={{ background: "rgba(255,255,255,0.03)", padding: "16px", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.05)" }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px" }}>
-                          <span style={{ color: "white", fontWeight: "800", fontSize: "13px" }}>Mock Record {i} - Heaviest Deadlift</span>
-                          <span style={{ background: "rgba(255,85,0,0.1)", color: "#FF5500", padding: "2px 8px", borderRadius: "4px", fontSize: "10px", fontWeight: "900" }}>IN REVIEW</span>
+                    {judgeRecords(adjudicatorActionTarget).filter(r => r.status === 'pending').length === 0 && (
+                      <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.05)", borderRadius: "12px", padding: "16px", textAlign: "center", color: "#888", fontSize: "13px" }}>No records are assigned to {adjudicatorActionTarget.name} right now. Use Assign Case to give them one.</div>
+                    )}
+                    {judgeRecords(adjudicatorActionTarget).filter(r => r.status === 'pending').map(rec => {
+                      const done = ['verified', 'rejected'].includes(rec.judge_decision);
+                      return (
+                        <div key={rec.id} style={{ background: "rgba(255,255,255,0.03)", padding: "16px", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.05)" }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", marginBottom: "8px" }}>
+                            <span style={{ color: "white", fontWeight: "800", fontSize: "13px" }}>{rec.title}</span>
+                            <span style={{ background: done ? "rgba(34,197,94,0.1)" : "rgba(255,85,0,0.1)", color: done ? "#22c55e" : "#FF5500", padding: "2px 8px", borderRadius: "4px", fontSize: "10px", fontWeight: "900", whiteSpace: "nowrap" }}>{done ? `RECOMMENDS ${rec.judge_decision === 'verified' ? 'VERIFY' : 'REJECT'}` : "IN REVIEW"}</span>
+                          </div>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px" }}>
+                            <span style={{ color: "#888", fontSize: "11px" }}>{rec.category || "No category"} · assigned {rec.judge_assigned_at ? new Date(rec.judge_assigned_at).toLocaleDateString() : "—"}</span>
+                            {done
+                              ? <span style={{ color: "#888", fontSize: "10px", fontWeight: "800" }}>Approve it in the review queue</span>
+                              : <button type="button" onClick={() => handleUnassignCase(rec)} style={{ background: "transparent", border: "1px solid rgba(255,255,255,0.12)", color: "#aaa", borderRadius: "6px", padding: "4px 10px", fontSize: "10px", fontWeight: "900", cursor: "pointer" }}>UNASSIGN</button>}
+                          </div>
                         </div>
-                        <div style={{ color: "#888", fontSize: "11px" }}>Assigned: {new Date().toLocaleDateString()}</div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </>
               )}
 
               {activeAdjudicatorModal === 'history' && (
                 <>
-                  <p style={{ color: "#aaa", fontSize: "13px" }}>Recent review decisions by {adjudicatorActionTarget.name}.</p>
+                  <p style={{ color: "#aaa", fontSize: "13px" }}>Review decisions by {adjudicatorActionTarget.name}, newest first.</p>
                   <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                    {[1, 2, 3].map(i => (
-                      <div key={i} style={{ background: "rgba(255,255,255,0.03)", padding: "16px", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.05)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                        <div>
-                          <div style={{ color: "white", fontWeight: "800", fontSize: "13px" }}>Mock Record {i + 5}</div>
-                          <div style={{ color: "#888", fontSize: "11px" }}>Reviewed: {new Date(Date.now() - 86400000 * i * 2).toLocaleDateString()}</div>
+                    {(() => {
+                      const decided = judgeRecords(adjudicatorActionTarget)
+                        .filter(r => ['verified', 'rejected'].includes(r.judge_decision))
+                        .sort((x, y) => new Date(y.judge_decided_at || 0) - new Date(x.judge_decided_at || 0));
+                      if (!decided.length) return <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.05)", borderRadius: "12px", padding: "16px", textAlign: "center", color: "#888", fontSize: "13px" }}>{adjudicatorActionTarget.name} has not reviewed any records yet.</div>;
+                      return decided.map(rec => (
+                        <div key={rec.id} style={{ background: "rgba(255,255,255,0.03)", padding: "16px", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.05)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px" }}>
+                          <div>
+                            <div style={{ color: "white", fontWeight: "800", fontSize: "13px" }}>{rec.title}</div>
+                            <div style={{ color: "#888", fontSize: "11px" }}>Reviewed {rec.judge_decided_at ? new Date(rec.judge_decided_at).toLocaleDateString() : "—"} · final result: {rec.status === 'pending' ? "waiting for admin approval" : rec.status}</div>
+                            {rec.judge_notes && <div style={{ color: "#aaa", fontSize: "11px", marginTop: "4px", fontStyle: "italic" }}>"{rec.judge_notes}"</div>}
+                          </div>
+                          <span style={{ color: rec.judge_decision === 'rejected' ? "#ef4444" : "#22c55e", fontWeight: "900", fontSize: "12px", whiteSpace: "nowrap" }}>
+                            {rec.judge_decision === 'rejected' ? "REJECT" : "VERIFY"}
+                          </span>
                         </div>
-                        <span style={{ color: i % 2 === 0 ? "#ef4444" : "#22c55e", fontWeight: "900", fontSize: "12px" }}>
-                          {i % 2 === 0 ? "REJECTED" : "VERIFIED"}
-                        </span>
-                      </div>
-                    ))}
+                      ));
+                    })()}
                   </div>
                 </>
               )}
 
               {activeAdjudicatorModal === 'cert' && (
                 <>
-                  <p style={{ color: "#aaa", fontSize: "13px" }}>Manage specific category certifications and authorization levels.</p>
-                  <div style={{ display: "grid", gap: "12px" }}>
-                    {['Strength', 'Speed', 'Endurance', 'Agility'].map((cat, idx) => (
-                      <div key={cat} style={{ background: "rgba(255,255,255,0.02)", padding: "16px", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.05)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                        <div style={{ color: "white", fontWeight: "800", fontSize: "14px" }}>{cat}</div>
-                        <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-                          <span style={{ fontSize: "11px", color: idx < 2 ? "#22c55e" : "#888" }}>{idx < 2 ? "CERTIFIED L2" : "UNAUTHORIZED"}</span>
-                          <input type="checkbox" defaultChecked={idx < 2} style={{ cursor: "pointer" }} />
-                        </div>
-                      </div>
-                    ))}
+                  <p style={{ color: "#aaa", fontSize: "13px" }}>Tick the record categories {adjudicatorActionTarget.name} is certified to judge. Assign Case flags records outside these.</p>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: "8px" }}>
+                    {certCategories.length === 0 && <div style={{ color: "#888", fontSize: "13px" }}>Loading categories…</div>}
+                    {[...new Set([...certCategories, ...certPick])].map(cat => {
+                      const on = certPick.includes(cat);
+                      return (
+                        <label key={cat} style={{ background: on ? "rgba(34,197,94,0.06)" : "rgba(255,255,255,0.02)", padding: "12px 14px", borderRadius: "8px", border: `1px solid ${on ? "rgba(34,197,94,0.3)" : "rgba(255,255,255,0.05)"}`, display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", cursor: "pointer" }}>
+                          <span style={{ color: "white", fontWeight: "800", fontSize: "13px" }}>{cat}</span>
+                          <span style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                            <span style={{ fontSize: "10px", fontWeight: "900", color: on ? "#22c55e" : "#666" }}>{on ? "CERTIFIED" : "NOT CERTIFIED"}</span>
+                            <input type="checkbox" checked={on} onChange={() => setCertPick(p => on ? p.filter(x => x !== cat) : [...p, cat])} style={{ cursor: "pointer" }} />
+                          </span>
+                        </label>
+                      );
+                    })}
                   </div>
-                  <button onClick={() => { alert("Mock: Certifications Updated!"); setActiveAdjudicatorModal(null); }} style={{ marginTop: "16px", background: "#FF5500", color: "white", padding: "12px", borderRadius: "8px", border: "none", fontWeight: "800", cursor: "pointer" }}>SAVE CERTIFICATIONS</button>
+                  <button disabled={adjBusy} onClick={handleSaveCertifications} style={{ marginTop: "16px", background: "#FF5500", color: "white", padding: "12px", borderRadius: "8px", border: "none", fontWeight: "800", cursor: adjBusy ? "not-allowed" : "pointer", opacity: adjBusy ? 0.5 : 1 }}>{adjBusy ? "SAVING…" : "SAVE CERTIFICATIONS"}</button>
                 </>
               )}
 
               {activeAdjudicatorModal === 'message' && (
                 <>
-                  <p style={{ color: "#aaa", fontSize: "13px" }}>Send an internal notification or email to this adjudicator.</p>
+                  <p style={{ color: "#aaa", fontSize: "13px" }}>The message goes to {adjudicatorActionTarget.name}'s inbox on the site (Profile → Messages).</p>
                   <div>
                     <label style={{ display: "block", fontSize: "10px", fontWeight: "900", color: "#555", marginBottom: "6px" }}>SUBJECT</label>
                     <input type="text" value={adjudicatorMessageSubject} onChange={e => setAdjudicatorMessageSubject(e.target.value)} placeholder="e.g. Case Assignment Update" style={{ width: "100%", background: "rgba(0,0,0,0.4)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: "8px", padding: "10px 14px", color: "white" }} />
@@ -10501,11 +10692,7 @@ const Admin = () => {
                     <label style={{ display: "block", fontSize: "10px", fontWeight: "900", color: "#555", marginBottom: "6px" }}>MESSAGE BODY</label>
                     <textarea value={adjudicatorMessageText} onChange={e => setAdjudicatorMessageText(e.target.value)} placeholder="Type your message here..." style={{ width: "100%", height: "120px", background: "rgba(0,0,0,0.4)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: "8px", padding: "10px 14px", color: "white", resize: "none" }}></textarea>
                   </div>
-                  <button onClick={() => {
-                    if (!adjudicatorMessageText.trim()) return alert("Message body cannot be empty");
-                    alert("Mock: Message Sent Successfully!");
-                    setActiveAdjudicatorModal(null);
-                  }} style={{ marginTop: "16px", background: "#FF5500", color: "white", padding: "12px", borderRadius: "8px", border: "none", fontWeight: "800", cursor: "pointer" }}>SEND MESSAGE</button>
+                  <button disabled={adjBusy} onClick={handleMessageAdjudicator} style={{ marginTop: "16px", background: "#FF5500", color: "white", padding: "12px", borderRadius: "8px", border: "none", fontWeight: "800", cursor: adjBusy ? "not-allowed" : "pointer", opacity: adjBusy ? 0.5 : 1 }}>{adjBusy ? "SENDING…" : "SEND MESSAGE"}</button>
                 </>
               )}
 

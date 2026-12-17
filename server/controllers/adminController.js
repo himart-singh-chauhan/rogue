@@ -1184,10 +1184,12 @@ const updateSuccessMessages = async (req, res) => {
 // @access  Private/Admin
 const getJudgesRoster = async (req, res) => {
   try {
-    const { data: judges, error: userError } = await supabase
-      .from('users')
-      .select('id, name, email, is_admin, role, admin_notes, profile_image, created_at')
-      .eq('role', 'judge');
+    // adjudicator_categories comes with the 2026-12-18 database update; work without it until then
+    const base = 'id, name, email, is_admin, role, admin_notes, profile_image, created_at, account_status, member_number';
+    let { data: judges, error: userError } = await supabase.from('users').select(`${base}, adjudicator_categories`).eq('role', 'judge');
+    if (userError && /adjudicator_categories/.test(userError.message || '')) {
+      ({ data: judges, error: userError } = await supabase.from('users').select(base).eq('role', 'judge'));
+    }
 
     if (userError) throw userError;
 
@@ -1199,10 +1201,12 @@ const getJudgesRoster = async (req, res) => {
 
     const roster = (judges || []).map(judge => {
       const judgeRecords = safeRecords.filter(r => r.assigned_judge_id === judge.id);
-      const pendingCount = judgeRecords.filter(r => r.status === 'pending').length;
-      const verifiedCount = judgeRecords.filter(r => r.judge_decision === 'verified' && r.status !== 'pending').length;
-      const rejectedCount = judgeRecords.filter(r => r.judge_decision === 'rejected' && r.status !== 'pending').length;
-      const completedCount = judgeRecords.filter(r => r.status !== 'pending').length;
+      // The adjudicator's own work: a review counts once they give their decision (the admin approves it later).
+      const decided = (r) => r.judge_decision === 'verified' || r.judge_decision === 'rejected';
+      const pendingCount = judgeRecords.filter(r => !decided(r) && r.status === 'pending').length;
+      const verifiedCount = judgeRecords.filter(r => r.judge_decision === 'verified').length;
+      const rejectedCount = judgeRecords.filter(r => r.judge_decision === 'rejected').length;
+      const completedCount = verifiedCount + rejectedCount;
 
       let totalTime = 0;
       let countedTime = 0;
@@ -1215,7 +1219,7 @@ const getJudgesRoster = async (req, res) => {
       });
       const averageSpeed = countedTime > 0
         ? (totalTime / countedTime / (1000 * 60 * 60 * 24)).toFixed(1) + ' days'
-        : (1.2 + (Math.abs(judge.name.charCodeAt(0) % 5) * 0.3)).toFixed(1) + ' days';
+        : 'No reviews yet';
 
       return {
         ...judge,
@@ -1431,6 +1435,31 @@ const updateJudgeNotes = async (req, res) => {
   }
 };
 
+// @desc    Save the record categories an adjudicator is certified to judge
+// @route   PUT /api/admin/judges/:id/categories   { categories: ["Strength", ...] }
+// @access  Private/Admin
+const updateJudgeCategories = async (req, res) => {
+  const list = Array.isArray(req.body?.categories) ? req.body.categories : [];
+  const categories = [...new Set(list.map((x) => String(x || '').trim().slice(0, 80)).filter(Boolean))].slice(0, 200);
+  try {
+    const { data, error } = await supabase
+      .from('users')
+      .update({ adjudicator_categories: categories, updated_at: new Date() })
+      .eq('id', req.params.id)
+      .eq('role', 'judge')
+      .select('id, name, adjudicator_categories')
+      .maybeSingle();
+    if (error && /adjudicator_categories/.test(error.message || '')) {
+      return res.status(503).json({ message: 'Certifications need the 2026-12-18 database update first.' });
+    }
+    if (error) throw error;
+    if (!data) return res.status(404).json({ message: 'Adjudicator not found' });
+    res.json(data);
+  } catch (error) {
+    res.status(400).json({ message: error.message });
+  }
+};
+
 // ==========================================
 // 🖼️ PRODUCT IMAGE UPLOAD
 // ==========================================
@@ -1607,6 +1636,7 @@ module.exports = {
   approveFinalDecision,
   revertJudgeDecision,
   updateJudgeNotes,
+  updateJudgeCategories,
   // Homepage Control
   getHomepageRecords,
   updateRecordHomepageSection,

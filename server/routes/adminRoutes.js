@@ -33,6 +33,7 @@ const {
   approveFinalDecision,
   revertJudgeDecision,
   updateJudgeNotes,
+  updateJudgeCategories,
   getHomepageRecords,
   updateRecordHomepageSection,
   removeRecordFromHomepage
@@ -135,6 +136,7 @@ router.put('/success-messages', updateSuccessMessages);
 // 👨‍⚖️ Adjudicator Operations
 router.get('/judges', getJudgesRoster);
 router.put('/judges/:id/notes', updateJudgeNotes);
+router.put('/judges/:id/categories', updateJudgeCategories);
 router.put('/records/:id/assign', assignRecordToJudge);
 router.put('/records/:id/judge-review', submitJudgeDecision);
 router.put('/records/:id/approve', approveFinalDecision);
