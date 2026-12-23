@@ -10,6 +10,7 @@ import PointsEarnedPopup from "../components/PointsEarnedPopup";
 import ColorSwatches from "../components/ColorSwatches";
 import { availableColors } from "../utils/shopColors";
 import { goToCheckout, readPaymentReturn, clearPaymentReturn, checkPayment, cancelPayment } from "../utils/payments";
+import LocalPrice from "../components/LocalPrice";
 
 const isTicket = (item) => item.type === "ticket" || String(item.title || "").toLowerCase().includes("spectator pass");
 
@@ -515,7 +516,7 @@ const Cart = () => {
                 </div>
                 <div style={{ display: "flex", justifyContent: "space-between", paddingTop: "16px", borderTop: "1px solid rgba(255,255,255,0.05)", fontSize: "20px", fontWeight: "900" }}>
                   <span>TOTAL</span>
-                  <span style={{ color: "#FF6A00" }}>${total.toFixed(2)}</span>
+                  <span style={{ color: "#FF6A00", textAlign: "right" }}>${total.toFixed(2)}<LocalPrice usd={total} block style={{ fontSize: "13px" }} /></span>
                 </div>
                 {rewardQuote?.earnPoints > 0 && (
                   <div style={{ background: "rgba(255,106,0,0.08)", border: "1px solid rgba(255,106,0,0.25)", borderRadius: "12px", padding: "10px 12px", fontSize: "13px", fontWeight: 800, color: "#FF8A3D" }}>
@@ -810,7 +811,7 @@ const Cart = () => {
                     ))}
                     <div style={{ borderTop: "1px solid rgba(255,255,255,0.1)", paddingTop: "12px", display: "flex", justifyContent: "space-between", marginTop: "4px" }}>
                       <div style={{ fontSize: "11px", fontWeight: "900", color: "rgba(255,255,255,0.4)" }}>TOTAL DUE</div>
-                      <div style={{ fontSize: "20px", fontWeight: "950", color: "#FF6A00" }}>${total.toFixed(2)}</div>
+                      <div style={{ fontSize: "20px", fontWeight: "950", color: "#FF6A00", textAlign: "right" }}>${total.toFixed(2)}<LocalPrice usd={total} block style={{ fontSize: "13px" }} /></div>
                     </div>
                     {user && rewardQuote?.earnPoints > 0 && <div style={{ fontSize: "12px", fontWeight: 800, color: "#FF8A3D" }}>★ This order earns {rewardQuote.earnPoints.toLocaleString()} reward points once payment is confirmed</div>}
                   </div>

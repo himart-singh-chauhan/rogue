@@ -16,6 +16,7 @@ import MuxStreamPanel from "../components/admin/MuxStreamPanel";
 import EventLiveControls from "../components/admin/EventLiveControls";
 import LiveChat from "../components/LiveChat";
 import PrerollAd from "../components/PrerollAd";
+import LocalPrice from "../components/LocalPrice";
 
 const CountdownBox = ({ value, label }) => (
   <div style={{ textAlign: "center" }}>
@@ -463,7 +464,7 @@ const StreamDetail = () => {
                 <>
                   <div style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.05)", borderRadius: "16px", padding: "20px", marginBottom: "20px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <span style={{ fontSize: "12px", fontWeight: "800", color: "rgba(255,255,255,0.4)" }}>SINGLE PASS PRICE</span>
-                    <span style={{ fontSize: "24px", fontWeight: "950", color: "#FF6A00" }}>${ticketPrice.toFixed(2)} USD</span>
+                    <span style={{ fontSize: "24px", fontWeight: "950", color: "#FF6A00", textAlign: "right" }}>${ticketPrice.toFixed(2)} USD<LocalPrice usd={ticketPrice} block style={{ fontSize: "13px" }} /></span>
                   </div>
 
                   <p style={{ fontSize: "13px", color: "rgba(255,255,255,0.6)", lineHeight: 1.6, marginBottom: "24px" }}>
@@ -670,7 +671,7 @@ const StreamDetail = () => {
                         </Link>
                       )}
                       <button onClick={() => { if (!user) { window.location.href = '/login'; return; } setShowModal(true); }} style={{ background: "#FF6A00", border: "none", color: "white", padding: "14px 32px", borderRadius: "100px", fontWeight: "900", fontSize: "13px", cursor: "pointer", boxShadow: "0 10px 20px rgba(255,106,0,0.25)", transition: "transform 0.2s" }} onMouseEnter={e => e.currentTarget.style.transform = "translateY(-2px)"} onMouseLeave={e => e.currentTarget.style.transform = "translateY(0)"}>
-                        {access?.onSale ? `GET A SPECTATOR PASS · ${access.priceText}` : "PASSES NOT ON SALE YET"}
+                        {access?.onSale ? <>{`GET A SPECTATOR PASS · ${access.priceText}`}<LocalPrice usd={access.price} /></> : "PASSES NOT ON SALE YET"}
                       </button>
                       <button
                         onClick={() => setShowRedeemModal(true)}
@@ -1049,7 +1050,7 @@ const StreamDetail = () => {
                     {access.onSale ? "🎟️ SPECTATOR PASSES ON SALE" : "PASSES NOT ON SALE"}
                   </div>
                   {access.onSale && <div style={{ fontSize: "18px", fontWeight: "900", color: "white" }}>
-                    <span style={{ color: "#FF6A00" }}>{access.priceText}</span> / PASS
+                    <span style={{ color: "#FF6A00" }}>{access.priceText}</span> / PASS<LocalPrice usd={access.price} />
                   </div>}
                 </div>
               </div>

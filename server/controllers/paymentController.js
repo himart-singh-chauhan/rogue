@@ -173,4 +173,28 @@ const stripeWebhook = async (req, res) => {
   }
 };
 
-module.exports = { getSessionStatus, cancelPayment, billingPortal, getConfig, stripeWebhook, handleStripeEvent };
+// @route GET /api/payments/local-currency?currency=EUR
+// Which currency to show prices in, and today's rate from US dollars. In order: the currency the visitor picked,
+// the logged-in member's country, the country of their internet connection (Vercel adds it), else US dollars.
+// Prices are still set in US dollars; this is only for showing "≈ €45.20" next to them.
+const localCurrency = async (req, res) => {
+  try {
+    const fx = require('../utils/currency');
+    const rates = await fx.getRates();
+    const ipCountry = String(req.get('x-vercel-ip-country') || '').toUpperCase();
+    const picked = String(req.query.currency || '').toUpperCase();
+    let currency = 'USD'; let source = 'default';
+    if (/^[A-Z]{3}$/.test(picked) && (picked === 'USD' || rates[picked])) { currency = picked; source = 'chosen'; }
+    else if (req.user?.country && fx.currencyForCountry(req.user.country) !== 'USD') { currency = fx.currencyForCountry(req.user.country); source = 'profile'; }
+    else if (ipCountry) { currency = fx.currencyForCountryCode(ipCountry); source = 'location'; }
+    if (currency !== 'USD' && !rates[currency]) { currency = 'USD'; source = 'default'; }
+    const currencies = (await fx.supportedCurrencies()).map((c) => c.code);
+    res.set('Cache-Control', 'private, max-age=600');
+    res.json({ currency, rate: currency === 'USD' ? 1 : rates[currency], source, country: ipCountry || null, zeroDecimal: fx.ZERO_DECIMAL.has(currency), currencies });
+  } catch (error) {
+    res.json({ currency: 'USD', rate: 1, source: 'default', currencies: ['USD'] });
+  }
+};
+
+module.exports = {
+  localCurrency, getSessionStatus, cancelPayment, billingPortal, getConfig, stripeWebhook, handleStripeEvent };

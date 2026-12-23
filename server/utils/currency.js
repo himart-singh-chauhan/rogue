@@ -31,10 +31,22 @@ const COUNTRY_CURRENCY = {
   Seychelles: 'SCR', Albania: 'ALL', 'North Macedonia': 'MKD', 'Bosnia and Herzegovina': 'BAM', Moldova: 'MDL', Kyrgyzstan: 'KGS', Tajikistan: 'TJS',
   Afghanistan: 'AFN', Samoa: 'WST', Tonga: 'TOP', Vanuatu: 'VUV', Brunei: 'BND',
 };
-const norm = (s) => String(s || '').trim().toLowerCase();
+const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, "'").replace(/&/g, 'and').trim().toLowerCase();
+// Names as the browser / Intl spell them (from a 2-letter country code) where they differ from the list above
+const ALIASES = { 'south korea': 'KRW', 'hong kong sar china': 'HKD', 'cape verde': 'CVE', 'congo - brazzaville': 'XAF', 'vatican city': 'EUR', 'turkiye': 'TRY', 'macao sar china': 'USD' };
 const currencyForCountry = (country) => {
-  const hit = Object.entries(COUNTRY_CURRENCY).find(([c]) => norm(c) === norm(country));
-  return hit ? hit[1] : 'USD';
+  const n = norm(country);
+  if (!n) return 'USD';
+  const hit = Object.entries(COUNTRY_CURRENCY).find(([c]) => norm(c) === n);
+  return hit ? hit[1] : (ALIASES[n] || 'USD');
+};
+// 2-letter country code (e.g. from the visitor's IP) → currency
+const currencyForCountryCode = (code) => {
+  const cc = String(code || '').trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(cc)) return 'USD';
+  let name = '';
+  try { name = new Intl.DisplayNames(['en'], { type: 'region' }).of(cc) || ''; } catch { /* old Node */ }
+  return currencyForCountry(name);
 };
 
 // ---------- exchange rates (US dollar = 1) ----------
@@ -79,4 +91,4 @@ const fromUsd = async (usd, code) => {
 const toMinor = (amount, code) => (ZERO_DECIMAL.has(String(code).toUpperCase()) ? Math.round(amount) : Math.round(amount * 100));
 const fromMinor = (minor, code) => (ZERO_DECIMAL.has(String(code || 'USD').toUpperCase()) ? Number(minor) : Math.round(Number(minor)) / 100);
 
-module.exports = { COUNTRY_CURRENCY, currencyForCountry, getRates, supportedCurrencies, fromUsd, toMinor, fromMinor, roundFor, ZERO_DECIMAL };
+module.exports = { COUNTRY_CURRENCY, currencyForCountry, currencyForCountryCode, getRates, supportedCurrencies, fromUsd, toMinor, fromMinor, roundFor, ZERO_DECIMAL };

@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { Plus, Link2, Users, X, ArrowUp, ArrowDown, BookOpen } from "lucide-react";
 import { apiCall } from "../../utils/api";
 import { ui, useAdminApi, Notice, Field, SectionHeader, Empty } from "./adminUi";
+import { useCategories } from "../../utils/categoryMeta";
 
 const EMPTY = { number: "", section: "Record Challenges", title: "", category: "", subcategory: "", description: "", rules: "", scoring: "most", timeLimit: "", measurement: "repetitions", measurementUnit: "", evidence: "", divisions: "", eligibility: "Worldwide", difficulty: "medium", safety: "", points: 0, deadline: "", status: "draft" };
 const STATUS_COLOR = { draft: "#888", open: "#22c55e", paused: "#F59E0B", set: "#3b82f6", removed: "#ef4444" };
@@ -97,6 +98,10 @@ export default function AdminOpenRecords() {
   useEffect(() => { if (formKey) bringIntoView(formRef.current); }, [formKey]);
   useEffect(() => { if (attemptsFor?.id) bringIntoView(attemptsRef.current); }, [attemptsFor?.id]);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  // Category and subcategory come from Admin → Categories (old values stay selectable)
+  const { tree: catTree } = useCategories();
+  const topCats = (catTree || []).filter((c) => c.active !== false);
+  const subCats = ((topCats.find((c) => c.name === form?.category) || {}).children || []).filter((c) => c.active !== false);
   const shown = (rows || []).filter((o) => filter === "all" ? o.status !== "removed" : o.status === filter);
 
   const formPanel = form && (
@@ -120,8 +125,20 @@ export default function AdminOpenRecords() {
               </select>
             </Field>
             <Field label="Time limit (if any)"><input style={ui.input} value={form.timeLimit} onChange={set("timeLimit")} placeholder="e.g. 1 minute" /></Field>
-            <Field label="Category"><input style={ui.input} value={form.category} onChange={set("category")} placeholder="e.g. Strength" /></Field>
-            <Field label="Subcategory"><input style={ui.input} value={form.subcategory} onChange={set("subcategory")} /></Field>
+            <Field label="Category">
+              <select style={ui.input} value={form.category || ""} aria-label="Category" onChange={(e) => setForm({ ...form, category: e.target.value, subcategory: "" })}>
+                <option value="">Choose a category…</option>
+                {form.category && !topCats.some((c) => c.name === form.category) && <option value={form.category}>{form.category}</option>}
+                {topCats.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+              </select>
+            </Field>
+            <Field label="Subcategory">
+              <select style={ui.input} value={form.subcategory || ""} aria-label="Subcategory" onChange={set("subcategory")}>
+                <option value="">{subCats.length ? "Choose a subcategory…" : "None"}</option>
+                {form.subcategory && !subCats.some((c) => c.name === form.subcategory) && <option value={form.subcategory}>{form.subcategory}</option>}
+                {subCats.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+              </select>
+            </Field>
             <Field label="Measured by">
               <select style={ui.input} value={form.measurement} onChange={set("measurement")}>{["time", "weight", "repetitions", "distance", "score", "other"].map((m) => <option key={m} value={m}>{m[0].toUpperCase() + m.slice(1)}</option>)}</select>
             </Field>

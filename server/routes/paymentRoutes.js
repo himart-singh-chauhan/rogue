@@ -13,6 +13,9 @@ router.post('/stripe/cancel/:paymentId', optionalAuth, payments.cancelPayment);
 // A member's Stripe billing page (update card, invoices, cancel the subscription).
 router.post('/stripe/portal', protect, payments.billingPortal);
 
+// Prices in the visitor's own currency (shown next to the US dollar price; checkout charges it via Stripe)
+router.get('/local-currency', optionalAuth, payments.localCurrency);
+
 // Admin: is Stripe / Mux switched on (test or live)?
 router.get('/config', protect, admin, payments.getConfig);
 

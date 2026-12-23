@@ -28,6 +28,7 @@ import { motion } from "motion/react";
 import { apiCall } from "../utils/api";
 import { useAuth } from "../context/AuthContext";
 import { goToCheckout, readPaymentReturn, clearPaymentReturn, checkPayment, cancelPayment, openBillingPortal } from "../utils/payments";
+import LocalPrice from "../components/LocalPrice";
 
 const PLAN_ICONS = { free: User, bronze: Award, silver: Gem, gold: Crown, diamond: Star, vip_package: Rocket };
 const periodLabel = (interval) => (interval === "year" ? "/year" : interval === "one_time" ? " one-time" : "/month");
@@ -428,6 +429,7 @@ const EliteMembership = () => {
                     <h3 style={{ fontSize: "24px", fontWeight: "900", textTransform: "uppercase", marginBottom: "8px" }}>{tier.name}</h3>
                     <div style={{ fontSize: "40px", fontWeight: "950", marginBottom: "8px", color: isSelected ? "#FF6A00" : tier.name === "Free" ? "white" : tier.color, transition: "color 0.3s" }}>
                       {tier.cost}{tier.period && <span style={{ fontSize: "16px", color: "rgba(255,255,255,0.4)", fontWeight: "600" }}>{tier.period}</span>}
+                      <LocalPrice usd={tier.price} block suffix={tier.period || ""} style={{ fontSize: "14px", color: "rgba(255,255,255,0.65)" }} />
                     </div>
                     <div style={{ display: "inline-flex", background: "rgba(255,255,255,0.05)", padding: "6px 16px", borderRadius: "100px", fontSize: "12px", fontWeight: "800", color: "#FF6A00", marginBottom: "32px", width: "fit-content" }}>
                       {tier.limit}
@@ -590,7 +592,7 @@ const EliteMembership = () => {
                       {pack.popular && <div style={{ position: "absolute", top: "-14px", left: "50%", transform: "translateX(-50%)", background: "#FF6A00", color: "white", padding: "4px 16px", borderRadius: "100px", fontSize: "10px", fontWeight: "900" }}>BEST VALUE</div>}
                       <div style={{ color: "#FF6A00", marginBottom: "20px", display: "flex", justifyContent: "center" }}>{pack.icon}</div>
                       <div style={{ fontSize: "14px", fontWeight: "800", color: "rgba(255,255,255,0.4)", marginBottom: "12px" }}>{pack.count}</div>
-                      <div style={{ fontSize: "40px", fontWeight: "950", color: "white", marginBottom: "32px" }}>{pack.price}</div>
+                      <div style={{ fontSize: "40px", fontWeight: "950", color: "white", marginBottom: "32px" }}>{pack.price}<LocalPrice usd={parseFloat(String(pack.price).replace(/[^0-9.]/g, ""))} block style={{ fontSize: "14px", color: "rgba(255,255,255,0.65)" }} /></div>
                       <button
                         onClick={(e) => { e.stopPropagation(); setSelectedPack(i); buyPack(pack.countNum); }}
                         disabled={packBusy !== null}
@@ -902,7 +904,7 @@ const EliteMembership = () => {
 
                           <div style={{ borderTop: "1px solid rgba(255,255,255,0.1)", paddingTop: "12px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                             <div style={{ fontSize: "11px", fontWeight: "900", color: "rgba(255,255,255,0.4)" }}>TOTAL DUE</div>
-                            <div style={{ fontSize: "20px", fontWeight: "950", color: "#FF6A00" }}>${finalPrice.toFixed(2)}</div>
+                            <div style={{ fontSize: "20px", fontWeight: "950", color: "#FF6A00", textAlign: "right" }}>${finalPrice.toFixed(2)}<LocalPrice usd={finalPrice} block style={{ fontSize: "13px" }} /></div>
                           </div>
                         </div>
 

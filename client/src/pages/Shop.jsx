@@ -12,6 +12,7 @@ import SponsorBanner from "../components/SponsorBanner";
 import "../styles/shop.css";
 import { useAuth } from "../context/AuthContext";
 import { SHOP_CATEGORIES, normalizeShopCategory, categorySlug } from "../utils/shopCategories";
+import LocalPrice from "../components/LocalPrice";
 
 // 6 across × 10 rows on desktop, then the next page
 const PAGE_SIZE = 60;
@@ -37,7 +38,7 @@ function ShopCard({ product, navigate }) {
       )}
       <div className="shop-card-body">
         <h3 className="shop-card-title">{product.title}</h3>
-        <div className="shop-card-price">{product.price}</div>
+        <div className="shop-card-price">{product.price}<LocalPrice usd={parseFloat(String(product.price).replace(/[^0-9.]/g, ""))} /></div>
         {product.rewardPoints > 0 && <div style={{ display: "inline-flex", alignItems: "center", gap: 4, background: "rgba(255,106,0,0.12)", color: "#FF6A00", borderRadius: 6, padding: "2px 8px", fontSize: 11, fontWeight: 900, marginTop: 4 }}>★ Earn {product.rewardPoints.toLocaleString()} points</div>}
         {product.requiresAuthorization && <div className="shop-card-note">Requires approval</div>}
         <button onClick={(e) => { e.stopPropagation(); open(); }} className="shop-card-button">

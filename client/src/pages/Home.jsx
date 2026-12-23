@@ -18,6 +18,7 @@ import DecryptedText from "../components/DecryptedText";
 import ScrollReveal from "../components/ScrollReveal";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
+import LocalPrice from "../components/LocalPrice";
 
 /* ─────────────────────────────────────────────────────────
    REUSABLE SUB-COMPONENTS
@@ -833,14 +834,14 @@ const Home = () => {
                     {heroAccess.phase === "live" && <>
                       <button type="button" className={`hero-btn hero-live${heroPressed === "watch" ? " hero-on" : ""}`} data-testid="hero-watch-live" onClick={() => { setHeroPressed("watch"); navigate(heroEventPath); }}><span className="hero-dot" /> Live Event in Progress · Watch Live</button>
                       {heroAccess.isPaid && heroHasPass && <span className="hero-chip">You Have a Pass</span>}
-                      {heroAccess.isPaid && !heroHasPass && heroAccess.onSale && <button type="button" className={`hero-btn${heroPressed === "pass" ? " hero-on" : ""}`} data-testid="hero-buy-pass" onClick={buyHeroPass}>Passes On Sale · Buy Passes {heroAccess.priceText}</button>}
+                      {heroAccess.isPaid && !heroHasPass && heroAccess.onSale && <button type="button" className={`hero-btn${heroPressed === "pass" ? " hero-on" : ""}`} data-testid="hero-buy-pass" onClick={buyHeroPass}>Passes On Sale · Buy Passes {heroAccess.priceText}<LocalPrice usd={heroAccess.price} /></button>}
                       {heroAccess.isPaid && !heroHasPass && !heroAccess.onSale && <span className="hero-chip">Passes Not On Sale</span>}
                       {!heroAccess.isPaid && <span className="hero-chip">Free to Watch</span>}
                     </>}
                     {heroAccess.phase === "upcoming" && <>
                       <button type="button" className={`hero-btn${heroPressed === "view" ? " hero-on" : ""}`} data-testid="hero-view-event" onClick={() => { setHeroPressed("view"); navigate(heroEventPath); }}><Play size={13} fill="currentColor" /> Upcoming Event · View Event</button>
                       {heroAccess.isPaid && heroHasPass && <span className="hero-chip">You Have a Pass</span>}
-                      {heroAccess.isPaid && !heroHasPass && heroAccess.onSale && <button type="button" className={`hero-btn${heroPressed === "pass" ? " hero-on" : ""}`} data-testid="hero-buy-pass" onClick={buyHeroPass}>Passes On Sale · Buy Passes {heroAccess.priceText}</button>}
+                      {heroAccess.isPaid && !heroHasPass && heroAccess.onSale && <button type="button" className={`hero-btn${heroPressed === "pass" ? " hero-on" : ""}`} data-testid="hero-buy-pass" onClick={buyHeroPass}>Passes On Sale · Buy Passes {heroAccess.priceText}<LocalPrice usd={heroAccess.price} /></button>}
                       {heroAccess.isPaid && !heroHasPass && !heroAccess.onSale && <span className="hero-chip">Passes Not On Sale Yet</span>}
                       {!heroAccess.isPaid && <span className="hero-chip">Free Event</span>}
                     </>}

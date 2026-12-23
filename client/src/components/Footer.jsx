@@ -1,4 +1,5 @@
 import React from "react";
+import { CurrencyPicker } from "./LocalPrice";
 import { Link, useLocation } from "react-router-dom";
 import SocialIcons from "./SocialIcons";
 import SponsorBanner from "./SponsorBanner";
@@ -95,6 +96,7 @@ const Footer = () => {
         <SponsorBanner variant="compact" placements={["footer", "footer_sponsor"]} />
         <div className="footer-bottom">
           <span>© {new Date().getFullYear()} AMPEX World Records. All rights reserved.</span>
+          <CurrencyPicker style={{ marginLeft: 16, position: "relative", zIndex: 2 }} />
         </div>
 
       </div>

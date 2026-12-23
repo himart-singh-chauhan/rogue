@@ -35,6 +35,7 @@ import StreamPlayer from "../components/StreamPlayer";
 import PrerollAd from "../components/PrerollAd";
 import LiveChat from "../components/LiveChat";
 import { addTicketToCart, isTicketOnSale, isRealEventId, ticketPriceOf, eventAccessOf } from "../utils/ticketCart";
+import LocalPrice from "../components/LocalPrice";
 
 const Countdown = ({ targetDate, status }) => {
   const st = String(status || "").toUpperCase();
@@ -1182,7 +1183,7 @@ const Events = () => {
                             onClick={() => getPass(viewingEvent)}
                             style={{ flex: 1, background: "#FF6A00", color: "white", border: "none", borderRadius: "100px", padding: "16px 28px", fontSize: "13px", fontWeight: "950", textTransform: "uppercase", cursor: "pointer" }}
                           >
-                            GET A SPECTATOR PASS (${ticketPriceOf(viewingEvent).toFixed(2)})
+                            GET A SPECTATOR PASS (${ticketPriceOf(viewingEvent).toFixed(2)})<LocalPrice usd={ticketPriceOf(viewingEvent)} />
                           </button>
                           {viewingEvent.status === "LIVE" && (
                             <Link to={`/stream/${viewingEvent.id}`} style={{ textDecoration: "none" }}>
@@ -1206,7 +1207,7 @@ const Events = () => {
                           disabled={!isRealEventId(viewingEvent.id)}
                           style={{ flex: 1, background: isRealEventId(viewingEvent.id) ? "#FF6A00" : "rgba(255,255,255,0.08)", color: "white", border: "none", borderRadius: "100px", padding: "16px 28px", fontSize: "13px", fontWeight: "950", textTransform: "uppercase", cursor: isRealEventId(viewingEvent.id) ? "pointer" : "not-allowed", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}
                         >
-                          {isRealEventId(viewingEvent.id) ? `ADD TICKET TO CART ($${ticketPriceOf(viewingEvent).toFixed(2)})` : "TICKETS ON SALE SOON"}
+                          {isRealEventId(viewingEvent.id) ? <>{`ADD TICKET TO CART ($${ticketPriceOf(viewingEvent).toFixed(2)})`}<LocalPrice usd={ticketPriceOf(viewingEvent)} /></> : "TICKETS ON SALE SOON"}
                         </button>
                       ) : viewingEvent.isPaid ? (
                         <a href={viewingEvent.ticketLink} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none", flex: 1 }}>
@@ -1447,7 +1448,7 @@ const Events = () => {
                   </div>
                   {featuredEvent.isPaid && (
                     <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-                      <span style={{ fontSize: "13px", fontWeight: 800, color: "rgba(255,255,255,0.75)" }}>{isTicketOnSale(featuredEvent) ? `Spectator pass $${ticketPriceOf(featuredEvent).toFixed(2)}` : "Passes are not on sale"}</span>
+                      <span style={{ fontSize: "13px", fontWeight: 800, color: "rgba(255,255,255,0.75)" }}>{isTicketOnSale(featuredEvent) ? `Spectator pass $${ticketPriceOf(featuredEvent).toFixed(2)}` : "Passes are not on sale"}{isTicketOnSale(featuredEvent) && <LocalPrice usd={ticketPriceOf(featuredEvent)} />}</span>
                       {isTicketOnSale(featuredEvent) && (
                         <button type="button" onClick={() => getPass(featuredEvent)} style={{ background: "#FF6A00", color: "white", border: "none", borderRadius: "100px", padding: "14px 24px", fontWeight: 900, fontSize: "13px", cursor: "pointer" }}>GET A SPECTATOR PASS</button>
                       )}
@@ -1795,7 +1796,7 @@ const Events = () => {
                     <img src={formatProductImage(ev.img)} alt="" loading="lazy" decoding="async" style={{ width: "48px", height: "48px", borderRadius: "10px", objectFit: "cover", flexShrink: 0 }} />
                     <div style={{ flex: "1 1 140px", minWidth: 0 }}>
                       <div style={{ fontSize: "13px", fontWeight: "900", textTransform: "uppercase", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{ev.title}</div>
-                      <div style={{ fontSize: "11px", fontWeight: "700", color: "rgba(255,255,255,0.8)" }}>{ev.time} · ${ticketPriceOf(ev).toFixed(2)}</div>
+                      <div style={{ fontSize: "11px", fontWeight: "700", color: "rgba(255,255,255,0.8)" }}>{ev.time} · ${ticketPriceOf(ev).toFixed(2)}<LocalPrice usd={ticketPriceOf(ev)} /></div>
                     </div>
                     <button
                       onClick={() => handleAddTicket(ev)}

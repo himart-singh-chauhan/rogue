@@ -11,6 +11,7 @@ import { apiCall, formatProductImage } from "../utils/api";
 import { normalizeShopCategory } from "../utils/shopCategories";
 import { useAuth } from "../context/AuthContext";
 import "../styles/shop.css";
+import LocalPrice from "../components/LocalPrice";
 
 const ProductDetail = () => {
   const { id } = useParams();
@@ -369,7 +370,7 @@ const ProductDetail = () => {
                 </h1>
 
                 <div style={{ fontSize: "28px", fontWeight: "950", color: "#FF6A00", marginBottom: dbProduct ? "8px" : "24px" }}>
-                  ${getCalculatedPrice().toFixed(2)}
+                  ${getCalculatedPrice().toFixed(2)}<LocalPrice usd={getCalculatedPrice()} style={{ fontSize: "16px" }} />
                 </div>
                 {(() => {
                   if (!dbProduct) return null;
