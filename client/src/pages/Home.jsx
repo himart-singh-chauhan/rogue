@@ -8,7 +8,7 @@ import StreamPlayer from "../components/StreamPlayer";
 import { embedUrlFor, videoThumbnailFor } from "../components/EvidencePreview";
 import PrerollAd from "../components/PrerollAd";
 import { MembersGateModal } from "../components/MembersOnly";
-import { isRealEventId, eventAccessOf } from "../utils/ticketCart";
+import { isRealEventId, eventAccessOf, addTicketToCart } from "../utils/ticketCart";
 import { useAuth } from "../context/AuthContext";
 import { useCategories, categoryMeta } from "../utils/categoryMeta";
 import InfiniteSlider from "../components/InfiniteSlider";
@@ -426,7 +426,10 @@ const Home = () => {
   const KIND_LABEL = { past_event: "PAST EVENT", presentation: "PRESENTATION", featured: "FEATURED", advertisement: "ADVERTISEMENT", commercial: "COMMERCIAL", advertiser: "SPONSORED", live: "LIVE NOW" };
   const heroIsVideo = heroSetting?.mode === "video" && heroSetting?.videoUrl;
   const heroEvent = heroSetting?.mode === "event" && heroSetting?.eventId ? (allEvents.find((e) => e.id === heroSetting.eventId) || null) : featuredStream;
-  const heroLink = heroIsVideo ? heroSetting.videoUrl : (heroEvent?.videoUrl || "");
+  // A paid event's own video never plays straight in the big player: its live stream and replay go through
+  // StreamPlayer, where the server checks the spectator pass (and the replay window).
+  const heroEventPaid = !heroIsVideo && !!(heroEvent?.isPaid ?? heroEvent?.is_paid);
+  const heroLink = heroIsVideo ? heroSetting.videoUrl : (heroEventPaid ? "" : (heroEvent?.videoUrl || ""));
   const heroEmbed = heroLink ? embedUrlFor(heroLink) : null;
   const heroFile = heroLink && !heroEmbed && /\.(mp4|webm|mov|m3u8)(\?|$)/i.test(heroLink) ? formatProductImage(heroLink) : null;
   // Same event status, pass availability and price as the Live Events page and the event page
@@ -440,10 +443,26 @@ const Home = () => {
     ? (heroSetting.linkUrl ? { to: heroSetting.linkUrl, label: heroSetting.linkText || "Learn more", external: /^https?:/i.test(heroSetting.linkUrl) } : null)
     : heroEvent ? { to: `/stream/${heroEvent.id || heroEvent._id}`, label: heroAccess.action === "pass" ? `${heroAccess.label} · ${heroAccess.priceText}` : heroAccess.label, muted: heroAccess.action === "none" } : { to: "/verify", label: "Submit a record" };
   const heroEventId = !heroIsVideo && heroEvent && isRealEventId(heroEvent.id) && heroEvent.isPaid ? heroEvent.id : null;
-  // Videos and streams are for members: visitors see the picture and are asked to sign up or sign in.
-  // Sponsor ads and commercials (Admin → Homepage Control) still play for everyone.
-  const heroIsAd = heroIsVideo && ["advertisement", "commercial", "advertiser"].includes(heroSetting.kind);
-  const heroGated = !user && !heroIsAd && !!(heroFile || heroEmbed) && !heroLive;
+  // Public videos play for everyone, visitors included (Curtis, Dec 23). Paid events still need a pass (above).
+  const heroGated = false;
+  // Ended event: "Replay" plays the recording here in the big player
+  const [heroReplay, setHeroReplay] = useState(false);
+  const [heroPressed, setHeroPressed] = useState(null);
+  const heroPlayer = heroLive || (heroReplay && !!heroEvent && isRealEventId(heroEvent.id));
+  const heroEventPath = heroEvent ? `/stream/${heroEvent.id || heroEvent._id}` : "/events";
+  const buyHeroPass = () => {
+    setHeroPressed("pass");
+    if (!user) { navigate("/login", { state: { from: "/", message: "Please sign in or create a free account to buy a spectator pass. Passes are linked to your account." } }); return; }
+    const res = addTicketToCart(heroEvent);
+    if (!res.ok) { navigate(heroEventPath); return; }
+    navigate("/cart");
+  };
+  const playHeroReplay = () => {
+    setHeroPressed("replay");
+    // Free events, pass holders and admins watch it right here; anyone else sees the event page's pass screen
+    if (heroAccess && (!heroAccess.isPaid || heroHasPass)) setHeroReplay(true);
+    else navigate(heroEventPath);
+  };
   useEffect(() => {
     if (!heroEventId || !user?.token) { setHeroHasPass(false); return undefined; }
     let cancelled = false;
@@ -756,12 +775,12 @@ const Home = () => {
                   playsInline
                 />
               )}
-              {heroLive && (
+              {heroPlayer && (
                 <div style={{ position: "absolute", inset: 0, zIndex: 1 }}>
                   <StreamPlayer eventId={heroEvent.id} token={user?.token} title={heroEvent.title} poster={heroPoster} />
                 </div>
               )}
-              {heroEmbed && !heroLive && !heroGated && (
+              {heroEmbed && !heroPlayer && !heroGated && (
                 <>
                   <iframe key={heroSound ? "sound" : "muted"} title={heroTitle || "Featured video"} src={heroSound ? heroEmbed.replace("mute=1&", "mute=0&").replace("muted=1&", "muted=0&") : heroEmbed}
                     allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0, zIndex: 1 }} />
@@ -773,7 +792,7 @@ const Home = () => {
                 </>
               )}
 
-              {((!isPlaying && !heroEmbed && !heroLive) || heroGated) && (
+              {((!isPlaying && !heroEmbed && !heroPlayer) || heroGated) && (
                 <img loading="lazy" decoding="async"
                   src={heroPoster || (heroEmbed && videoThumbnailFor(heroLink)) || "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=1600&q=80"}
                   alt={heroTitle || "Featured"}
@@ -790,34 +809,64 @@ const Home = () => {
               {/* Bottom gradient for the title and controls */}
               <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: "40%", background: "linear-gradient(to top, rgba(0,0,0,0.85) 0%, transparent 100%)", pointerEvents: "none", zIndex: 2 }} />
 
-              {/* What it is — top left */}
-              <div style={{ position: "absolute", top: 20, left: 20, display: "flex", gap: 12, alignItems: "center", zIndex: 3, pointerEvents: "none" }}>
-                <div style={{ background: heroKind === "LIVE NOW" ? "#ef4444" : "#FF6A00", color: "white", padding: "5px 12px", borderRadius: "6px", fontWeight: 800, fontSize: 12, display: "flex", alignItems: "center", gap: 6, letterSpacing: "0.08em" }}>
-                  <Play size={10} fill="white" /> {heroKind}
+              {/* What it is: top left for featured videos. Events show their status in the button row below. */}
+              {(heroIsVideo || !heroEvent) && (
+                <div style={{ position: "absolute", top: 20, left: 20, display: "flex", gap: 12, alignItems: "center", zIndex: 3, pointerEvents: "none" }}>
+                  <div style={{ background: "#FF6A00", color: "white", padding: "5px 12px", borderRadius: "6px", fontWeight: 800, fontSize: 12, display: "flex", alignItems: "center", gap: 6, letterSpacing: "0.08em" }}>
+                    <Play size={10} fill="white" /> {heroKind}
+                  </div>
                 </div>
-                {heroAccess && (
-                  <div style={{ background: "rgba(0,0,0,0.65)", color: "white", padding: "5px 10px", borderRadius: "6px", fontWeight: 800, fontSize: 11, letterSpacing: "0.06em" }}>
-                    {!heroAccess.isPaid ? "FREE TO WATCH" : heroHasPass ? "YOU HAVE A PASS" : heroAccess.onSale ? `SPECTATOR PASS ${heroAccess.priceText}` : "PASSES NOT ON SALE"}
+              )}
+
+              {/* Title — small, bottom left, never across the video */}
+              <div style={{ position: "absolute", left: 24, bottom: heroPlayer ? 64 : heroFile && !heroGated ? 64 : 24, maxWidth: "min(560px, 80%)", textAlign: "left", zIndex: 3 }}>
+                {heroTitle && <h2 style={{ fontSize: "clamp(16px, 1.7vw, 22px)", fontWeight: 900, lineHeight: 1.2, color: "white", margin: "0 0 6px", textTransform: "uppercase", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", textShadow: "0 1px 6px rgba(0,0,0,0.7)" }}>{heroTitle}</h2>}
+                {heroSubtitle && !heroPlayer && <p style={{ color: "rgba(255,255,255,0.8)", fontSize: 13, lineHeight: 1.45, margin: "0 0 12px", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{heroSubtitle}</p>}
+                {!heroIsVideo && heroEvent && heroAccess ? (
+                  /* Event: status · replay / watch · passes, all in one row. The button pressed turns orange. */
+                  <div className="hero-event-row" data-testid="hero-event-row" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                    {heroAccess.phase === "ended" && <>
+                      <span className="hero-chip" data-testid="hero-chip-ended">Event Ended</span>
+                      <button type="button" className={`hero-btn${heroPressed === "replay" || heroReplay ? " hero-on" : ""}`} onClick={playHeroReplay} data-testid="hero-replay"><Play size={13} fill="currentColor" /> Replay</button>
+                      {heroAccess.isPaid ? <span className="hero-chip" data-testid="hero-chip-passes">{heroHasPass ? "You Have a Pass" : "Passes Not On Sale"}</span> : <span className="hero-chip">Free Event</span>}
+                    </>}
+                    {heroAccess.phase === "live" && <>
+                      <button type="button" className={`hero-btn hero-live${heroPressed === "watch" ? " hero-on" : ""}`} data-testid="hero-watch-live" onClick={() => { setHeroPressed("watch"); navigate(heroEventPath); }}><span className="hero-dot" /> Live Event in Progress · Watch Live</button>
+                      {heroAccess.isPaid && heroHasPass && <span className="hero-chip">You Have a Pass</span>}
+                      {heroAccess.isPaid && !heroHasPass && heroAccess.onSale && <button type="button" className={`hero-btn${heroPressed === "pass" ? " hero-on" : ""}`} data-testid="hero-buy-pass" onClick={buyHeroPass}>Passes On Sale · Buy Passes {heroAccess.priceText}</button>}
+                      {heroAccess.isPaid && !heroHasPass && !heroAccess.onSale && <span className="hero-chip">Passes Not On Sale</span>}
+                      {!heroAccess.isPaid && <span className="hero-chip">Free to Watch</span>}
+                    </>}
+                    {heroAccess.phase === "upcoming" && <>
+                      <button type="button" className={`hero-btn${heroPressed === "view" ? " hero-on" : ""}`} data-testid="hero-view-event" onClick={() => { setHeroPressed("view"); navigate(heroEventPath); }}><Play size={13} fill="currentColor" /> Upcoming Event · View Event</button>
+                      {heroAccess.isPaid && heroHasPass && <span className="hero-chip">You Have a Pass</span>}
+                      {heroAccess.isPaid && !heroHasPass && heroAccess.onSale && <button type="button" className={`hero-btn${heroPressed === "pass" ? " hero-on" : ""}`} data-testid="hero-buy-pass" onClick={buyHeroPass}>Passes On Sale · Buy Passes {heroAccess.priceText}</button>}
+                      {heroAccess.isPaid && !heroHasPass && !heroAccess.onSale && <span className="hero-chip">Passes Not On Sale Yet</span>}
+                      {!heroAccess.isPaid && <span className="hero-chip">Free Event</span>}
+                    </>}
+                    <style>{`
+                      .hero-event-row .hero-btn { display: inline-flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.45); color: #fff; border: 1px solid rgba(255,255,255,0.45); border-radius: 10px; padding: 9px 16px; font-size: 13px; font-weight: 800; cursor: pointer; font-family: inherit; transition: background 0.15s, border-color 0.15s; white-space: nowrap; }
+                      .hero-event-row .hero-btn:hover, .hero-event-row .hero-btn.hero-on { background: #FF6A00; border-color: #FF6A00; }
+                      .hero-event-row .hero-btn:active { background: #e55e00; border-color: #e55e00; }
+                      .hero-event-row .hero-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+                      .hero-event-row .hero-chip { display: inline-flex; align-items: center; background: rgba(0,0,0,0.6); color: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.18); border-radius: 10px; padding: 9px 14px; font-size: 12px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
+                      .hero-event-row .hero-dot { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 0 3px rgba(239,68,68,0.3); }
+                      @media (max-width: 640px) { .hero-event-row .hero-btn, .hero-event-row .hero-chip { padding: 7px 11px; font-size: 11px; } }
+                    `}</style>
+                  </div>
+                ) : (
+                  <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                    {heroCta && (
+                      heroCta.external
+                        ? <a href={heroCta.to} target="_blank" rel="noopener noreferrer sponsored" style={{ textDecoration: "none" }}><span style={{ background: "#FF6A00", color: "white", borderRadius: "10px", padding: "10px 18px", fontSize: 13, fontWeight: 800, display: "inline-flex", alignItems: "center", gap: 6 }}><Play size={13} fill="white" /> {heroCta.label}</span></a>
+                        : <Link to={heroCta.to} style={{ textDecoration: "none" }}><span style={{ background: heroCta.muted ? "rgba(255,255,255,0.18)" : "#FF6A00", color: "white", borderRadius: "10px", padding: "10px 18px", fontSize: 13, fontWeight: 800, display: "inline-flex", alignItems: "center", gap: 6 }}><Play size={13} fill="white" /> {heroCta.label}</span></Link>
+                    )}
                   </div>
                 )}
               </div>
 
-              {/* Title — small, bottom left, never across the video */}
-              <div style={{ position: "absolute", left: 24, bottom: heroFile && !heroGated ? 64 : 24, maxWidth: "min(460px, 70%)", textAlign: "left", zIndex: 3 }}>
-                {heroTitle && <h2 style={{ fontSize: "clamp(16px, 1.7vw, 22px)", fontWeight: 900, lineHeight: 1.2, color: "white", margin: "0 0 6px", textTransform: "uppercase", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", textShadow: "0 1px 6px rgba(0,0,0,0.7)" }}>{heroTitle}</h2>}
-                {heroSubtitle && <p style={{ color: "rgba(255,255,255,0.8)", fontSize: 13, lineHeight: 1.45, margin: "0 0 12px", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{heroSubtitle}</p>}
-                <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                  {heroCta && (
-                    heroCta.external
-                      ? <a href={heroCta.to} target="_blank" rel="noopener noreferrer sponsored" style={{ textDecoration: "none" }}><span style={{ background: "#FF6A00", color: "white", borderRadius: "10px", padding: "10px 18px", fontSize: 13, fontWeight: 800, display: "inline-flex", alignItems: "center", gap: 6 }}><Play size={13} fill="white" /> {heroCta.label}</span></a>
-                      : <Link to={heroCta.to} style={{ textDecoration: "none" }}><span style={{ background: heroCta.muted ? "rgba(255,255,255,0.18)" : "#FF6A00", color: "white", borderRadius: "10px", padding: "10px 18px", fontSize: 13, fontWeight: 800, display: "inline-flex", alignItems: "center", gap: 6 }}><Play size={13} fill="white" /> {heroCta.label}</span></Link>
-                  )}
-                  <Link to="/explore-records" style={{ textDecoration: "none" }}><span style={{ background: "rgba(0,0,0,0.35)", color: "white", border: "1px solid rgba(255,255,255,0.4)", borderRadius: "10px", padding: "9px 16px", fontSize: 13, fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 6 }}><Search size={14} /> Explore Records</span></Link>
-                </div>
-              </div>
-
               {/* Bottom Video Controls Bar (uploaded videos) */}
-              {heroFile && !heroGated && <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, padding: "14px 24px", display: "flex", alignItems: "center", gap: 20, color: "white", zIndex: 10 }}>
+              {heroFile && !heroGated && !heroPlayer && <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, padding: "14px 24px", display: "flex", alignItems: "center", gap: 20, color: "white", zIndex: 10 }}>
                 <div onClick={togglePlay} style={{ cursor: "pointer", flexShrink: 0, display: "flex", alignItems: "center" }}>
                   {isPlaying ? (
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="white" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
@@ -871,7 +920,7 @@ const Home = () => {
                     onClick={(e) => {
                       if (!video.isAdminVideo) return; // events open their page (members only)
                       e.preventDefault();
-                      if (!user) setGateTitle(video.title || ""); else setPlayingVideo(video);
+                      setPlayingVideo(video); // public videos play for visitors too
                     }}
                     style={{ textDecoration: "none" }}
                   >

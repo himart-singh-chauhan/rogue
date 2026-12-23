@@ -10,7 +10,8 @@ import ScrollReveal from "../components/ScrollReveal";
 import { apiCall } from "../utils/api";
 import WatchToUnlockVideo from "../components/WatchToUnlockVideo";
 import PrerollAd from "../components/PrerollAd";
-import { MembersOnlyBox } from "../components/MembersOnly";
+import { ChallengeSignupModal } from "../components/MembersOnly";
+import { useAuth } from "../context/AuthContext";
 import { embedUrlFor } from "../components/EvidencePreview";
 
 // Official score = the verified value and unit saved on the record
@@ -72,6 +73,9 @@ const Challenges = () => {
   const [activeTab, setActiveTab] = useState("ALL");
   const [selectedChallenge, setSelectedChallenge] = useState(null);
   const [hasWatched, setHasWatched] = useState(false);
+  // Watching is public; challenging needs an account (visitors get the sign-up message)
+  const { user } = useAuth();
+  const [signupFor, setSignupFor] = useState(null);
   const [selectedAttempt, setSelectedAttempt] = useState(null);
   const [showAllAttempts, setShowAllAttempts] = useState(false);
 
@@ -344,9 +348,7 @@ const Challenges = () => {
               <div style={{ display: "flex", flex: 1, minHeight: 0, overflow: "hidden" }}>
                 {/* Video Player Side */}
                 <div style={{ flex: "1.2", background: "black", position: "relative", display: "flex", alignItems: "center", justifyContent: "center", height: "100%", overflow: "hidden" }}>
-                <MembersOnlyBox title={selectedChallenge.title || selectedChallenge.name}>
                   <WatchToUnlockVideo key={selectedChallenge.id} src={selectedChallenge.videoUrl || ''} onUnlock={() => setHasWatched(true)} />
-                </MembersOnlyBox>
               </div>
 
                 {/* Record Metadata Side */}
@@ -388,7 +390,8 @@ const Challenges = () => {
 
                     <div style={{ marginTop: "auto", paddingTop: "20px" }}>
                       {hasWatched ? (
-                        <Link to={`/challenge-verify?recordId=${encodeURIComponent(selectedChallenge.id)}&record=${encodeURIComponent(selectedChallenge.title)}`} style={{ textDecoration: "none" }}>
+                        <Link to={`/challenge-verify?recordId=${encodeURIComponent(selectedChallenge.id)}&record=${encodeURIComponent(selectedChallenge.title)}`} style={{ textDecoration: "none" }}
+                          onClick={(e) => { if (!user) { e.preventDefault(); setSignupFor(selectedChallenge.title || ""); } }}>
                           <button style={{
                             width: "100%",
                             background: "#FF6A00",
@@ -764,7 +767,6 @@ const Challenges = () => {
               >✕</button>
               <div style={{ display: "flex", flex: 1, minHeight: 0, overflow: "hidden" }}>
                 <div style={{ flex: "1.2", background: "black", position: "relative", display: "flex", alignItems: "center", justifyContent: "center", height: "100%", overflow: "hidden" }}>
-                  <MembersOnlyBox title={selectedAttempt.name}>
                   <PrerollAd fill contentKey={`attempt:${selectedAttempt.id}`}>
                   {embedUrlFor(selectedAttempt.videoUrl || "") ? (
                     <iframe key={selectedAttempt.id} title={selectedAttempt.name} src={embedUrlFor(selectedAttempt.videoUrl, { autoplay: false })} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen style={{ width: "100%", height: "100%", border: 0 }} />
@@ -778,7 +780,6 @@ const Challenges = () => {
                   />
                   )}
                   </PrerollAd>
-                  </MembersOnlyBox>
                 </div>
                 <div data-lenis-prevent="true" style={{ flex: "1", overflowY: "auto", height: "100%", background: "#161616" }}>
                   <div style={{ padding: "40px 50px", display: "flex", flexDirection: "column", gap: "28px", textAlign: "left" }}>
@@ -808,6 +809,7 @@ const Challenges = () => {
           </div>
         )}
       </div>
+      <ChallengeSignupModal open={signupFor !== null} title={signupFor || undefined} onClose={() => setSignupFor(null)} />
     </PageTransition>
   );
 };

@@ -222,8 +222,8 @@ const hasPriorityReview = async (userId) => {
   } catch { return false; }
 };
 
-// The Record Media Use Disclaimer members agree to when submitting (kept with each record)
-const MEDIA_DISCLAIMER = 'I have read and understand that any images, sound or audio recordings, videos, or posters I submit with my record may be used by Ampex World Records at a later date for Ampex World Records purposes without requesting additional permission.';
+// The Media Consent and Release members agree to when submitting (Curtis, Dec 23; kept with each record)
+const MEDIA_DISCLAIMER = 'By checking this box and submitting my application, I give Ampex World Records permission to use my name, likeness, image, photographs, voice, audio, video, and other materials I submit or create in connection with my record attempt for Ampex World Records’ advertising, marketing, website, social media, and promotional purposes. Ampex World Records may use these materials without asking me for additional permission or providing additional compensation.';
 
 const createRecord = async (req, res) => {
   const {
@@ -238,7 +238,7 @@ const createRecord = async (req, res) => {
     }
     // Record Media Use Disclaimer: the member must tick it before submitting (Curtis, Dec 10)
     if (req.body.mediaConsent !== true) {
-      return res.status(400).json({ message: 'Please read the Media Use Disclaimer and tick the box to agree before submitting your record.' });
+      return res.status(400).json({ message: 'Please read the Media Consent and Release and tick the box to agree before submitting your application.' });
     }
 
     // Try These Records: an attempt at an open record takes its title and category from it

@@ -33,7 +33,7 @@ export default function ChallengeSubmitForm({ challenge }) {
     const value = Number(String(result).replace(",", "."));
     if (!result || !Number.isFinite(value) || value <= 0) { setError(timed ? "Enter your time in seconds (for example 12.48)." : `Enter your result as a number of ${unit}.`); return; }
     if (!file && !link.trim()) { setError("Upload your attempt video or paste a YouTube / Vimeo link."); return; }
-    if (!mediaConsent) { setError("Please read the Media Use Disclaimer and tick the box to agree."); return; }
+    if (!mediaConsent) { setError("Please read the Media Consent and Release and tick the box to agree."); return; }
     setBusy(true);
     try {
       let evidenceUrl = link.trim();

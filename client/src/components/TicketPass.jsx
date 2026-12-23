@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 
-export default function TicketPass({ ticket, memberName }) {
+export default function TicketPass({ ticket, memberName, actions }) {
   const [src, setSrc] = useState("");
   useEffect(() => {
     QRCode.toDataURL(ticket.accessCode, { width: 360, margin: 1, errorCorrectionLevel: "M" }).then(setSrc).catch(() => setSrc(""));
@@ -28,6 +28,7 @@ export default function TicketPass({ ticket, memberName }) {
           {used ? `Checked in${ticket.lastScannedAt ? ` · ${new Date(ticket.lastScannedAt).toLocaleString()}` : ""}` : "Valid · show this QR code at the entrance"}
         </div>
         <div style={{ marginTop: 4, fontSize: 11, color: "rgba(255,255,255,0.45)" }}>Watching online? Your pass also unlocks the stream on the event page.</div>
+        {actions && <div style={{ marginTop: 12, display: "flex", gap: 8, flexWrap: "wrap" }}>{actions}</div>}
       </div>
     </div>
   );

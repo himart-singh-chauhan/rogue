@@ -410,15 +410,20 @@ const resetTicketScan = async (req, res) => {
 // @desc    The logged-in member's own passes (with the code their QR pass shows)
 // @route   GET /api/tickets/mine
 // @access  Private
+const missingHiddenColumn = (err) => /hidden_by_member_at/.test(err?.message || '');
+
 const getMyTickets = async (req, res) => {
   try {
-    const { data, error } = await supabase
+    const query = () => supabase
       .from('tickets')
       .select('*, event:events(id, title, date, location, image_url, status, is_live)')
       .eq('user_id', req.user.id)
       .neq('status', 'revoked')
       .order('created_at', { ascending: false })
       .limit(100);
+    // Passes the member deleted from their list are left out (works before the column exists, too)
+    let { data, error } = await query().is('hidden_by_member_at', null);
+    if (error && missingHiddenColumn(error)) ({ data, error } = await query());
     if (error) throw error;
     res.json((data || []).map((t) => ({
       id: t.id, accessCode: t.access_code, status: t.status, ticketType: t.ticket_type || 'spectator',
@@ -430,7 +435,27 @@ const getMyTickets = async (req, res) => {
   }
 };
 
+// @route DELETE /api/tickets/mine/:ticketId
+// A member removes a pass from My Event Passes. Only the member's list changes: the ticket row, its payment and
+// the order stay as they are (admins still see them), so no transaction history is lost.
+const hideMyTicket = async (req, res) => {
+  try {
+    const { data: ticket, error } = await supabase.from('tickets').select('id, user_id').eq('id', req.params.ticketId).maybeSingle();
+    if (error) throw error;
+    if (!ticket || String(ticket.user_id) !== String(req.user.id)) return res.status(404).json({ message: 'Pass not found' });
+    const { error: upError } = await supabase.from('tickets').update({ hidden_by_member_at: new Date().toISOString() }).eq('id', ticket.id);
+    if (upError) {
+      if (missingHiddenColumn(upError)) return res.status(503).json({ message: 'Deleting passes needs a database update first (migration 2026-12-24_ticket_member_hidden.sql).' });
+      throw upError;
+    }
+    res.json({ deleted: true, id: ticket.id });
+  } catch (error) {
+    res.status(500).json({ message: 'Could not delete this pass. Please try again.' });
+  }
+};
+
 module.exports = {
+  hideMyTicket,
   getMyTickets,
   purchaseTicket,
   verifyTicket,

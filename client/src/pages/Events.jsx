@@ -33,7 +33,6 @@ import { apiCall, formatProductImage } from "../utils/api";
 import SponsorBanner from "../components/SponsorBanner";
 import StreamPlayer from "../components/StreamPlayer";
 import PrerollAd from "../components/PrerollAd";
-import { MembersOnlyBox } from "../components/MembersOnly";
 import LiveChat from "../components/LiveChat";
 import { addTicketToCart, isTicketOnSale, isRealEventId, ticketPriceOf, eventAccessOf } from "../utils/ticketCart";
 
@@ -1068,7 +1067,6 @@ const Events = () => {
                       <Play size={12} fill="#FF6A00" /> EVENT TEASER & HIGHLIGHT TRAILER
                     </div>
                     <div style={{ position: "relative", width: "100%", aspectRatio: "16/9", borderRadius: "16px", overflow: "hidden", border: "1px solid rgba(255, 106, 0, 0.3)", background: "#000", boxShadow: "0 10px 30px rgba(0,0,0,0.6)" }}>
-                      <MembersOnlyBox poster={viewingEvent.img} title={viewingEvent.title}>
                       <video preload="metadata"
                         src={viewingEvent.videoUrl || "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4"}
                         controls
@@ -1076,7 +1074,6 @@ const Events = () => {
                         webkit-playsinline="true"
                         style={{ width: "100%", height: "100%", objectFit: "cover" }}
                       />
-                      </MembersOnlyBox>
                     </div>
                   </div>
                 </div>

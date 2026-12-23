@@ -535,8 +535,8 @@ const getPlayback = async (req, res) => {
   try {
     const event = await loadEvent(req.params.id);
     if (!event) return res.status(404).json({ message: 'Event not found' });
-    // Live streams and replays are for members: visitors are asked to create a free account or sign in
-    if (!req.user) return res.status(401).json({ message: 'Create a free account or sign in to watch live streams and replays.', locked: true, reason: 'login' });
+    // Free events are public (visitors included). Pay-per-view: passes belong to an account, so visitors sign in first.
+    if (!req.user && event.is_paid) return res.status(401).json({ message: 'Create a free account or sign in to get a spectator pass for this pay-per-view event.', locked: true, reason: 'login' });
     const tickets = await ticketedEventIds(req.user);
     const live = require('./eventLiveController');
     const access = live.accessFor(event, req.user, tickets.has(event.id));

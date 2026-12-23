@@ -1,6 +1,6 @@
 // Admin → Try These Records: record ideas waiting for their first holder.
 // Create / edit / publish / pause / remove, see everyone attempting, choose the verified first holder.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Plus, Link2, Users, X, ArrowUp, ArrowDown, BookOpen } from "lucide-react";
 import { apiCall } from "../../utils/api";
@@ -66,21 +66,41 @@ export default function AdminOpenRecords() {
     try { await api(`/admin/open-records/${attemptsFor.id}/holder`, "PUT", { recordId }); setNotice({ type: "success", text: "Record holder set." }); setAttemptsFor(null); load(); }
     catch (e) { setNotice({ type: "error", text: e.message }); }
   };
+  // A button that was just pressed stays orange for a moment, so it's clear the click worked
+  const [flash, setFlash] = useState(null);
+  useEffect(() => {
+    if (!flash) return undefined;
+    const t = setTimeout(() => setFlash(null), 1800);
+    return () => clearTimeout(t);
+  }, [flash]);
+  const pressed = (key, fn) => () => { setFlash(key); fn(); };
+  const on = (active) => `otr-btn${active ? " otr-on" : ""}`;
+
   const copyLink = async (o) => {
     const url = `${window.location.origin}/try-these-records/${o.id}`;
-    try { await navigator.clipboard.writeText(url); setNotice({ type: "success", text: `Link copied: ${url}` }); } catch { window.prompt("Copy this link:", url); }
+    try { await navigator.clipboard.writeText(url); setFlash(`copy:${o.id}`); } catch { window.prompt("Copy this link:", url); }
   };
+  // Edit and Attempts open right under the record they belong to (no scrolling back to the top)
+  const openEdit = (o) => { setAttemptsFor(null); setForm(form?.id === o.id ? null : toForm(o)); };
+  const toggleAttempts = (o) => { setForm((f) => (f?.id ? null : f)); if (attemptsFor?.id === o.id) setAttemptsFor(null); else openAttempts(o); };
+  const formRef = useRef(null);
+  const attemptsRef = useRef(null);
+  const formKey = form ? form.id || "new" : null;
+  // Only scroll when the panel would open below the screen; then the record's row goes to the top with its panel under it
+  const bringIntoView = (el) => {
+    if (!el) return;
+    const top = el.getBoundingClientRect().top;
+    if (top > 90 && top < window.innerHeight - 140) return;
+    const anchor = el.closest('[data-testid="otr-row"]') || el;
+    window.scrollBy({ top: anchor.getBoundingClientRect().top - 100, behavior: "smooth" });
+  };
+  useEffect(() => { if (formKey) bringIntoView(formRef.current); }, [formKey]);
+  useEffect(() => { if (attemptsFor?.id) bringIntoView(attemptsRef.current); }, [attemptsFor?.id]);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const shown = (rows || []).filter((o) => filter === "all" ? o.status !== "removed" : o.status === filter);
 
-  return (
-    <div>
-      <SectionHeader eyebrow="Records" title="Try These Records" desc="Record ideas waiting for their first official holder. The first attempt that is verified becomes the original record automatically, or choose the holder yourself below."
-        actions={<button type="button" style={ui.btn} onClick={() => setForm({ ...EMPTY })}><Plus size={14} /> New challenge</button>} />
-      {notice && <Notice type={notice.type} onClose={() => setNotice(null)}>{notice.text}</Notice>}
-
-      {form && (
-        <div style={{ ...ui.card, marginBottom: 20, borderColor: "rgba(255,85,0,0.35)" }}>
+  const formPanel = form && (
+        <div ref={formRef} data-testid="otr-form" style={{ ...ui.card, marginBottom: form.id ? 0 : 20, borderColor: "rgba(255,85,0,0.55)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}>
             <div style={ui.h3}>{form.id ? "Edit open record" : "New open record"}</div>
             <button type="button" style={ui.iconBtn} onClick={() => setForm(null)} aria-label="Close"><X size={16} /></button>
@@ -123,10 +143,10 @@ export default function AdminOpenRecords() {
             {form.status !== "open" && form.status !== "set" && <button type="button" style={ui.btnGhost} onClick={() => save("draft")}>Save as draft</button>}
           </div>
         </div>
-      )}
+  );
 
-      {attemptsFor && (
-        <div style={{ ...ui.card, marginBottom: 20 }}>
+  const attemptsPanel = attemptsFor && (
+        <div ref={attemptsRef} data-testid="otr-attempts" style={{ ...ui.card, borderColor: "rgba(255,85,0,0.55)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 10 }}>
             <div style={ui.h3}>Attempts: {attemptsFor.title}</div>
             <button type="button" style={ui.iconBtn} onClick={() => setAttemptsFor(null)} aria-label="Close"><X size={16} /></button>
@@ -143,10 +163,28 @@ export default function AdminOpenRecords() {
             </div>
           ))}
         </div>
-      )}
+  );
+
+  const rowBtn = { ...ui.btnGhost, padding: "6px 10px", fontSize: 12 };
+
+  return (
+    <div className="otr-panel">
+      {/* Every button: orange on hover, and orange when pressed (open panels stay orange) */}
+      <style>{`
+        .otr-panel button { transition: background 0.15s, border-color 0.15s, color 0.15s; }
+        .otr-panel button:hover, .otr-panel .otr-on { background: #FF5500 !important; border-color: #FF5500 !important; color: #fff !important; }
+        .otr-panel button:active { background: #e04a00 !important; border-color: #e04a00 !important; color: #fff !important; }
+        .otr-panel button:focus-visible { outline: 2px solid #FF8A3D; outline-offset: 2px; }
+      `}</style>
+      <SectionHeader eyebrow="Records" title="Try These Records" desc="Record ideas waiting for their first official holder. The first attempt that is verified becomes the original record automatically, or choose the holder yourself below."
+        actions={<button type="button" style={ui.btn} className={on(form && !form.id)} onClick={() => { setAttemptsFor(null); setForm({ ...EMPTY }); }}><Plus size={14} /> New challenge</button>} />
+      {notice && <Notice type={notice.type} onClose={() => setNotice(null)}>{notice.text}</Notice>}
+
+      {/* A new challenge opens here at the top; editing an existing one opens under its row */}
+      {form && !form.id && formPanel}
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
-        <button type="button" style={ui.btnGhost} onClick={() => setRulesOpen((v) => !v)}><BookOpen size={14} /> General rules ({rules.length})</button>
+        <button type="button" style={ui.btnGhost} className={on(rulesOpen)} onClick={() => setRulesOpen((v) => !v)}><BookOpen size={14} /> General rules ({rules.length})</button>
         {orderDirty && <button type="button" style={ui.btn} onClick={saveOrder}>Save order</button>}
       </div>
       {rulesOpen && (
@@ -169,13 +207,18 @@ export default function AdminOpenRecords() {
       )}
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
         {["all", "draft", "open", "paused", "set", "removed"].map((s) => (
-          <button key={s} type="button" onClick={() => setFilter(s)} style={{ ...ui.btnGhost, padding: "6px 12px", fontSize: 12, borderColor: filter === s ? "#FF5500" : undefined }}>{s === "all" ? "All" : STATUS_LABEL[s]}</button>
+          <button key={s} type="button" className={on(filter === s)} onClick={() => setFilter(s)} style={{ ...ui.btnGhost, padding: "6px 12px", fontSize: 12 }}>{s === "all" ? "All" : STATUS_LABEL[s]}</button>
         ))}
       </div>
-      {!rows ? <div style={ui.muted}>Loading…</div> : shown.length === 0 ? <Empty>No open records here yet. Press “New open record” to add one.</Empty> : (
+      {!rows ? <div style={ui.muted}>Loading…</div> : shown.length === 0 ? <Empty>No open records here yet. Press “New challenge” to add one.</Empty> : (
         <div style={{ display: "grid", gap: 10 }}>
-          {shown.map((o) => (
-            <div key={o.id} style={{ ...ui.card, display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
+          {shown.map((o) => {
+            const editing = form?.id === o.id;
+            const viewing = attemptsFor?.id === o.id;
+            const copied = flash === `copy:${o.id}`;
+            return (
+            <div key={o.id} data-testid="otr-row" style={{ display: "grid", gap: 8 }}>
+            <div style={{ ...ui.card, display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap", borderColor: editing || viewing ? "rgba(255,85,0,0.55)" : "rgba(255,255,255,0.06)" }}>
               <div style={{ flex: "1 1 260px", minWidth: 0 }}>
                 <div style={{ color: "white", fontWeight: 900 }}>{o.sectionNumber ? `${String(o.sectionNumber).padStart(2, "0")} · ` : ""}{o.title}</div>
                 <div style={{ color: "#888", fontSize: 12 }}>{o.section || "No group"} · {[o.category, o.subcategory].filter(Boolean).join(" · ") || "No category"} · {o.attempts} attempts{o.deadline ? ` · deadline ${new Date(o.deadline).toLocaleDateString()}` : ""}</div>
@@ -184,19 +227,23 @@ export default function AdminOpenRecords() {
               <span style={{ fontSize: 11, fontWeight: 900, color: STATUS_COLOR[o.status] }}>{STATUS_LABEL[o.status]}</span>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                 {filter === "all" && <>
-                  <button type="button" style={ui.iconBtn} aria-label={`Move ${o.title} up`} onClick={() => move(o.id, -1)}><ArrowUp size={14} /></button>
-                  <button type="button" style={ui.iconBtn} aria-label={`Move ${o.title} down`} onClick={() => move(o.id, 1)}><ArrowDown size={14} /></button>
+                  <button type="button" style={ui.iconBtn} className={on(flash === `up:${o.id}`)} aria-label={`Move ${o.title} up`} onClick={pressed(`up:${o.id}`, () => move(o.id, -1))}><ArrowUp size={14} /></button>
+                  <button type="button" style={ui.iconBtn} className={on(flash === `down:${o.id}`)} aria-label={`Move ${o.title} down`} onClick={pressed(`down:${o.id}`, () => move(o.id, 1))}><ArrowDown size={14} /></button>
                 </>}
-                <button type="button" style={{ ...ui.btnGhost, padding: "6px 10px", fontSize: 12 }} onClick={() => setForm(toForm(o))}>Edit</button>
-                <button type="button" style={{ ...ui.btnGhost, padding: "6px 10px", fontSize: 12 }} onClick={() => openAttempts(o)}><Users size={12} /> Attempts</button>
-                {o.status !== "set" && o.status !== "open" && <button type="button" style={{ ...ui.btnGhost, padding: "6px 10px", fontSize: 12, color: "#22c55e" }} onClick={() => setStatus(o, "open")}>Publish</button>}
-                {o.status === "open" && <button type="button" style={{ ...ui.btnGhost, padding: "6px 10px", fontSize: 12, color: "#F59E0B" }} onClick={() => setStatus(o, "paused")}>Pause</button>}
-                {o.status !== "removed" && o.status !== "set" && <button type="button" style={{ ...ui.btnGhost, padding: "6px 10px", fontSize: 12, color: "#ef4444" }} onClick={() => window.confirm("Archive this challenge? It's hidden from the public; its submissions and any verified result stay here in admin.") && setStatus(o, "removed")}>Archive</button>}
-                {o.status === "removed" && <button type="button" style={{ ...ui.btnGhost, padding: "6px 10px", fontSize: 12 }} onClick={() => setStatus(o, "draft")}>Restore as draft</button>}
-                <button type="button" style={{ ...ui.btnGhost, padding: "6px 10px", fontSize: 12 }} onClick={() => copyLink(o)}><Link2 size={12} /> Copy link</button>
+                <button type="button" style={rowBtn} className={on(editing)} aria-expanded={editing} onClick={() => openEdit(o)}>Edit</button>
+                <button type="button" style={rowBtn} className={on(viewing)} aria-expanded={viewing} onClick={() => toggleAttempts(o)}><Users size={12} /> Attempts</button>
+                {o.status !== "set" && o.status !== "open" && <button type="button" style={{ ...rowBtn, color: "#22c55e" }} className={on(flash === `pub:${o.id}`)} onClick={pressed(`pub:${o.id}`, () => setStatus(o, "open"))}>Publish</button>}
+                {o.status === "open" && <button type="button" style={{ ...rowBtn, color: "#F59E0B" }} className={on(flash === `pause:${o.id}`)} onClick={pressed(`pause:${o.id}`, () => setStatus(o, "paused"))}>Pause</button>}
+                {o.status !== "removed" && o.status !== "set" && <button type="button" style={{ ...rowBtn, color: "#ef4444" }} className={on(flash === `arch:${o.id}`)} onClick={pressed(`arch:${o.id}`, () => window.confirm("Archive this challenge? It's hidden from the public; its submissions and any verified result stay here in admin.") && setStatus(o, "removed"))}>Archive</button>}
+                {o.status === "removed" && <button type="button" style={rowBtn} className={on(flash === `restore:${o.id}`)} onClick={pressed(`restore:${o.id}`, () => setStatus(o, "draft"))}>Restore as draft</button>}
+                <button type="button" style={rowBtn} className={on(copied)} onClick={() => copyLink(o)}><Link2 size={12} /> {copied ? "Link copied ✓" : "Copy link"}</button>
               </div>
             </div>
-          ))}
+            {editing && formPanel}
+            {viewing && attemptsPanel}
+            </div>
+            );
+          })}
         </div>
       )}
     </div>

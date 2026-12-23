@@ -1,6 +1,7 @@
-// Videos, live streams, replays and record pages are for members (Curtis, Nov 25): visitors can see the lists
-// and pictures, but opening one asks them to create a free account or sign in.
+// Watching is public (Curtis, Dec 23): visitors can watch record videos, free streams and replays, browse records,
+// rankings and rules. An account is needed to challenge or submit a record, earn points, shop and for pay-per-view.
 //   <MembersOnlyCard />                the message with "Create free account" and "Sign in" buttons
+//   <ChallengeSignupModal open onClose />  "Think you can break this world record?" for visitors who press Challenge
 //   <MembersOnlyBox poster title>      a video spot: the player for members, the message over a blurred picture for visitors
 //   <MembersGateModal open onClose />  the same message as a pop-up
 //   <MembersOnlyPage kind="record">    a whole page (record or stream page) for members only
@@ -15,7 +16,10 @@ import Footer from "./Footer";
 
 const btn = { display: "inline-flex", alignItems: "center", justifyContent: "center", borderRadius: 100, padding: "12px 22px", fontSize: 13, fontWeight: 900, textDecoration: "none", textTransform: "uppercase", letterSpacing: "0.04em" };
 
-export function MembersOnlyCard({ compact = false, title, style }) {
+export const CHALLENGE_HEADING = "Think you can break this world record?";
+export const CHALLENGE_TEXT = "Create your free AMPEX World Records account and make history!";
+
+export function MembersOnlyCard({ compact = false, title, style, heading, text }) {
   const location = useLocation();
   const from = `${location.pathname}${location.search || ""}`;
   return (
@@ -24,9 +28,9 @@ export function MembersOnlyCard({ compact = false, title, style }) {
         <Lock size={compact ? 18 : 22} color="#FF6A00" />
       </div>
       {title && <div style={{ fontSize: 12, color: "#aaa", fontWeight: 700, marginBottom: 6, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</div>}
-      <h3 style={{ fontSize: compact ? 17 : 22, fontWeight: 950, margin: "0 0 8px", lineHeight: 1.2 }}>Create a free account or sign in</h3>
+      <h3 style={{ fontSize: compact ? 17 : 22, fontWeight: 950, margin: "0 0 8px", lineHeight: 1.2 }}>{heading || "Create a free account or sign in"}</h3>
       <p style={{ color: "rgba(255,255,255,0.7)", fontSize: compact ? 13 : 14, lineHeight: 1.55, margin: "0 0 18px" }}>
-        to watch live streams and replays, view records, submit records and compete.
+        {text || "to challenge and submit records, earn reward points, shop, and watch pay-per-view events."}
       </p>
       <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
         <Link to="/signup" state={{ from }} style={{ ...btn, background: "#FF6A00", color: "white", boxShadow: "0 10px 24px rgba(255,106,0,0.3)" }}>Create free account</Link>
@@ -48,7 +52,7 @@ export function MembersOnlyBox({ poster, title, children }) {
   );
 }
 
-export function MembersGateModal({ open, onClose, title }) {
+export function MembersGateModal({ open, onClose, title, heading, text }) {
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => { if (e.key === "Escape") onClose?.(); };
@@ -61,11 +65,16 @@ export function MembersGateModal({ open, onClose, title }) {
       style={{ position: "fixed", inset: 0, zIndex: 100000, background: "rgba(0,0,0,0.8)", backdropFilter: "blur(6px)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
       <div onClick={(e) => e.stopPropagation()} style={{ position: "relative", width: "100%", maxWidth: 460 }}>
         <button type="button" onClick={onClose} aria-label="Close" style={{ position: "absolute", top: 10, right: 10, zIndex: 2, background: "transparent", border: "none", color: "#aaa", cursor: "pointer", padding: 6 }}><X size={20} /></button>
-        <MembersOnlyCard title={title} />
+        <MembersOnlyCard title={title} heading={heading} text={text} />
       </div>
     </div>,
     document.body
   );
+}
+
+// Visitors who press "Challenge This Record"
+export function ChallengeSignupModal({ open, onClose, title }) {
+  return <MembersGateModal open={open} onClose={onClose} title={title} heading={CHALLENGE_HEADING} text={CHALLENGE_TEXT} />;
 }
 
 // Record and stream pages: members see the page, visitors see what they clicked (title and picture) and the message

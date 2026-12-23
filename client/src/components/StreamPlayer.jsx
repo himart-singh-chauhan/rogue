@@ -6,7 +6,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { Volume2 } from "lucide-react";
 import { apiCall } from "../utils/api";
 import { embedUrlFor } from "./EvidencePreview";
-import { MembersOnlyBox } from "./MembersOnly";
+import { MembersOnlyCard } from "./MembersOnly";
 
 const MuxPlayer = lazy(() => import("@mux/mux-player-react"));
 
@@ -23,12 +23,9 @@ function SoundButton({ onClick }) {
 
 const withSound = (embed) => embed.replace("mute=1&", "mute=0&").replace("muted=1&", "muted=0&");
 
-// Visitors are asked to create a free account or sign in; members get the stream
-export default function StreamPlayer(props) {
-  return <MembersOnlyBox poster={props.poster} title={props.title}><StreamPlayerInner {...props} /></MembersOnlyBox>;
-}
-
-function StreamPlayerInner({ eventId, token, title, poster, onLocked, onReady }) {
+// Free events play for everyone, visitors included. A paid event asks visitors to sign in (passes are linked to
+// an account) and members without a pass to get one; the server decides, this only shows its answer.
+export default function StreamPlayer({ eventId, token, title, poster, onLocked, onReady }) {
   const [state, setState] = useState({ loading: true });
   const readySent = useRef(false);
   const [soundOn, setSoundOn] = useState(false);
@@ -55,7 +52,7 @@ function StreamPlayerInner({ eventId, token, title, poster, onLocked, onReady })
         .catch((e) => {
           if (cancelled) return;
           if (/spectator pass|locked/i.test(e.message || "")) onLocked?.();
-          setState({ loading: false, error: e.message || "The stream could not be loaded." });
+          setState({ loading: false, error: e.message || "The stream could not be loaded.", login: !token && /sign in/i.test(e.message || "") });
         });
     };
     load();
@@ -72,6 +69,14 @@ function StreamPlayerInner({ eventId, token, title, poster, onLocked, onReady })
   };
 
   if (state.loading) return <div style={box}><div style={{ opacity: 0.6, fontWeight: 800 }}>Loading stream…</div></div>;
+  if (state.error && state.login) {
+    return (
+      <div style={{ ...box, overflow: "hidden" }}>
+        {poster && <img src={poster} alt="" aria-hidden="true" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", filter: "blur(14px) brightness(0.45)", transform: "scale(1.1)" }} />}
+        <MembersOnlyCard compact title={title} text="to get a spectator pass for this pay-per-view event." style={{ position: "relative" }} />
+      </div>
+    );
+  }
   if (state.error) return <div style={box}><div style={{ fontWeight: 800, marginBottom: 8 }}>Stream unavailable</div><div style={{ opacity: 0.6, fontSize: 14, maxWidth: 460 }}>{state.error}</div></div>;
 
   const p = state.playback || {};

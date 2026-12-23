@@ -7,6 +7,7 @@ import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import { apiCall } from "../utils/api";
 import { useAuth } from "../context/AuthContext";
+import { ChallengeSignupModal } from "../components/MembersOnly";
 import { statusChip, SCORING, GeneralRules } from "./TryTheseRecords";
 
 const box = { background: "#111", border: "1px solid rgba(255,255,255,0.07)", borderRadius: 18, padding: 20 };
@@ -18,6 +19,7 @@ export default function OpenRecordDetail() {
   const { user } = useAuth();
   const [o, setO] = useState(undefined);
   const [copied, setCopied] = useState(false);
+  const [signup, setSignup] = useState(false);
   useEffect(() => { apiCall(`/open-records/${id}`, "GET", null, user?.token).then(setO).catch(() => setO(null)); }, [id, user?.token]);
 
   if (o === undefined) return <div style={{ background: "#0A0A0A", minHeight: "100vh" }}><Navbar /></div>;
@@ -38,7 +40,7 @@ export default function OpenRecordDetail() {
     if (o.status === "set" && o.recordId) {
       // the record has a verified holder: beat it through the normal challenge flow
       const target = `/challenge-verify?recordId=${encodeURIComponent(o.recordId)}&record=${encodeURIComponent(o.title)}`;
-      if (!user) { navigate("/login", { state: { from: target, message: "Please log in or create an account to challenge this record." } }); return; }
+      if (!user) { setSignup(true); return; } // "Think you can break this world record?" 
       navigate(target);
       return;
     }
@@ -101,6 +103,7 @@ export default function OpenRecordDetail() {
           <strong style={{ color: "white" }}>How the first record holder is decided:</strong> the challenge stays open while attempts are reviewed. The first attempt AMPEX approves sets the official record (it isn't simply who uploads first). After that, members beat it through the normal Records challenge: later attempts must exceed the verified count or hold time, or finish faster. Matching a result leaves the record in place.
         </div>
       </section>
+      <ChallengeSignupModal open={signup} title={o.title} onClose={() => setSignup(false)} />
       <Footer />
     </div>
   );
