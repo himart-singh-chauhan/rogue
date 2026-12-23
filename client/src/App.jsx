@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, lazy, Suspense } from 'react'
+import React, { useState, useCallback, useEffect, lazy as reactLazy, Suspense } from 'react'
 import { titleFor, DEFAULT_TITLE } from './seoPages'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { ReactLenis } from 'lenis/react'
@@ -9,6 +9,11 @@ import FloatingBack from './components/FloatingBack'
 import ProtectedRoute from './components/ProtectedRoute'
 import { API_URL } from './utils/api'
 import './App.css'
+import PageErrorBoundary from './components/PageErrorBoundary'
+import { retryImport } from './utils/chunkReload'
+
+// Page files load on demand; if one is missing after a new deploy, reload to the new version
+const lazy = (loader) => reactLazy(retryImport(loader))
 
 const Login = lazy(() => import('./pages/Login'))
 const Signup = lazy(() => import('./pages/Signup'))
@@ -60,6 +65,12 @@ const Admin = lazy(() => import('./pages/Admin'))
 const AdminGuide = lazy(() => import('./pages/AdminGuide'))
 const CertificateVerify = lazy(() => import('./pages/CertificateVerify'))
 const SubmissionCheckout = lazy(() => import('./pages/SubmissionCheckout'))
+
+// A page that fails to load shows a Reload screen instead of a blank page
+function RouteBoundary({ children }) {
+  const { pathname } = useLocation()
+  return <PageErrorBoundary resetKey={pathname}>{children}</PageErrorBoundary>
+}
 
 // Old /explore links (bookmarks, emails, search results) open Explore Records with the same search
 function ExploreRedirect() {
@@ -133,6 +144,7 @@ function App() {
           <RouteTitle />
           <ScrollToTop />
           <FloatingBack />
+          <RouteBoundary>
           <Suspense fallback={<div style={{ minHeight: '100vh', background: '#000' }} />}>
           <Routes>
             <Route path="/" element={<Home />} />
@@ -195,6 +207,7 @@ function App() {
             <Route path="*" element={<NotFound />} />
           </Routes>
           </Suspense>
+          </RouteBoundary>
         </BrowserRouter>
       </ReactLenis>
     </>

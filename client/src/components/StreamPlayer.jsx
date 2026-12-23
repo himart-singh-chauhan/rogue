@@ -7,8 +7,9 @@ import { Volume2 } from "lucide-react";
 import { apiCall } from "../utils/api";
 import { embedUrlFor } from "./EvidencePreview";
 import { MembersOnlyCard } from "./MembersOnly";
+import { retryImport } from "../utils/chunkReload";
 
-const MuxPlayer = lazy(() => import("@mux/mux-player-react"));
+const MuxPlayer = lazy(retryImport(() => import("@mux/mux-player-react")));
 
 const box = { position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "24px", color: "white", background: "#050505" };
 
