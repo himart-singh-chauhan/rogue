@@ -1,6 +1,6 @@
 // Challenge page: the record video must really be watched before "Challenge this record" opens.
 // - 30 seconds of actual playback (or the whole video when it is shorter than 30 seconds)
-// - only time spent playing counts; jumping ahead is undone (the player goes back to the furthest point watched)
+// - only real time spent playing counts; jumping ahead earns nothing and is undone (back to the furthest point watched)
 // - a progress bar shows how much is left; the green "unlocked" note shows for a few seconds, then goes away
 // Works for uploaded videos (<video>) and YouTube links (YouTube IFrame Player API).
 // Give it a key per video (key={record.id}) so a new video starts from zero.
@@ -44,7 +44,7 @@ export default function WatchToUnlockVideo({ src, onUnlock }) {
   const youtubeId = youtubeIdFrom(src);
   const videoRef = useRef(null);
   const ytHost = useRef(null);
-  const state = useRef({ watched: 0, last: null, furthest: 0, duration: 0, unlocked: false });
+  const state = useRef({ watched: 0, last: null, lastWall: null, furthest: 0, duration: 0, unlocked: false, seekBacks: [] });
   const [watched, setWatched] = useState(0);
   const [needed, setNeeded] = useState(REQUIRED_SECONDS);
   const [unlocked, setUnlocked] = useState(false);
@@ -62,18 +62,30 @@ export default function WatchToUnlockVideo({ src, onUnlock }) {
     onUnlockRef.current?.();
   };
 
-  // One playback step: count it if it is normal playback; undo it if it jumped ahead
+  // One playback step. Watching time is measured against the real clock, so a slow or busy
+  // computer (late timer ticks) still counts normally. Only a jump well past real time is a
+  // skip: it earns nothing, and the player is sent back to the furthest point really watched.
+  // If that would repeat (3 times in 30 s) it stops sending back, so playback can never get stuck.
   const step = (t, seek) => {
     const st = state.current;
-    if (st.last === null) { st.last = t; return; }
+    const now = performance.now() / 1000;
+    if (st.last === null || st.lastWall == null) { st.last = t; st.lastWall = now; return; }
     const delta = t - st.last;
-    if (delta > MAX_STEP && t > st.furthest + MAX_STEP && !st.unlocked) {
-      seek(st.furthest); // skipping ahead does not count: back to the furthest point really watched
-      st.last = st.furthest;
+    const wall = Math.max(0, now - st.lastWall);
+    st.lastWall = now;
+    if (!st.unlocked && delta > wall * 1.1 + MAX_STEP && t > st.furthest + MAX_STEP) {
+      st.seekBacks = (st.seekBacks || []).filter((x) => now - x < 30);
+      if (st.seekBacks.length < 3) {
+        st.seekBacks.push(now);
+        seek(st.furthest);
+        st.last = st.furthest;
+        return;
+      }
+      st.last = t; // skipped part earns nothing
       return;
     }
-    if (delta > 0 && delta <= MAX_STEP) {
-      st.watched += delta;
+    if (delta > 0) {
+      st.watched += Math.min(delta, wall * 1.05); // never faster than real time (no speed-up or skipping credit)
       st.furthest = Math.max(st.furthest, t);
       setWatched(st.watched);
       if (st.watched >= requiredFor(st.duration)) unlock();
@@ -110,6 +122,7 @@ export default function WatchToUnlockVideo({ src, onUnlock }) {
               state.current.duration = d;
               setNeeded(requiredFor(d));
               state.current.last = player.getCurrentTime?.() ?? null;
+              state.current.lastWall = performance.now() / 1000;
               timer = setInterval(() => step(player.getCurrentTime(), (to) => player.seekTo(to, true)), 500);
             } else if (!playing && timer) {
               clearInterval(timer); timer = null;
@@ -117,6 +130,8 @@ export default function WatchToUnlockVideo({ src, onUnlock }) {
               if (e.data === YT.PlayerState.ENDED && state.current.watched >= requiredFor(state.current.duration) - 1) unlock();
             }
           },
+          // watching faster does not count: back to normal speed until unlocked
+          onPlaybackRateChange: (e) => { if (!state.current.unlocked && e.data > 1) { try { player.setPlaybackRate(1); } catch { /* player gone */ } } },
         },
       });
     });
@@ -141,12 +156,13 @@ export default function WatchToUnlockVideo({ src, onUnlock }) {
           controlsList="nodownload noplaybackrate"
           disablePictureInPicture
           onLoadedMetadata={(e) => { state.current.duration = e.target.duration || 0; setNeeded(requiredFor(state.current.duration)); }}
-          onPlay={(e) => { state.current.last = e.target.currentTime; }}
+          onPlay={(e) => { state.current.last = e.target.currentTime; state.current.lastWall = performance.now() / 1000; }}
           onTimeUpdate={(e) => { if (!e.target.paused) step(e.target.currentTime, (to) => { e.target.currentTime = to; }); }}
           onSeeking={(e) => {
             const st = state.current;
             if (!st.unlocked && e.target.currentTime > st.furthest + MAX_STEP) e.target.currentTime = st.furthest;
             st.last = e.target.currentTime;
+            st.lastWall = performance.now() / 1000;
           }}
           onRateChange={(e) => { if (!state.current.unlocked && e.target.playbackRate > 1) e.target.playbackRate = 1; }}
           onEnded={() => { if (state.current.watched >= requiredFor(state.current.duration) - 1) unlock(); }}
